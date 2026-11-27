@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.ShipmentEventEntity
 import com.example.ui.theme.LocalVahanColors
 import java.text.SimpleDateFormat
@@ -195,8 +196,6 @@ fun VahanStatusChip(
         )
     }
 }
-
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun VahanMetricTile(
