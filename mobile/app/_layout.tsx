@@ -1,26 +1,16 @@
-import React, { createContext, useContext } from 'react';
+import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { LightTheme, DarkTheme, ThemeColors } from '../src/design/tokens';
+import * as SplashScreen from 'expo-splash-screen';
+import { LightTheme, DarkTheme } from '../src/design/tokens';
 import { translations } from '../src/i18n/translations';
 import { useAppStore } from '../src/services/store';
+import { AppContext, useApp } from '../src/context/AppContext';
 
-interface AppContextType {
-  theme: ThemeColors;
-  isDark: boolean;
-  t: typeof translations.en;
-  largeText: boolean;
-}
+export { useApp, AppContext };
 
-export const AppContext = createContext<AppContextType>({
-  theme: LightTheme,
-  isDark: false,
-  t: translations.en,
-  largeText: false,
-});
-
-export const useApp = () => useContext(AppContext);
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const language = useAppStore((state) => state.language);
@@ -30,6 +20,13 @@ export default function RootLayout() {
   const isDark = themeMode === 'dark';
   const theme = isDark ? DarkTheme : LightTheme;
   const t = translations[language] || translations.en;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <SafeAreaProvider>
