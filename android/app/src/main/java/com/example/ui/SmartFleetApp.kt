@@ -63,9 +63,11 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PodWizardScreen
 import com.example.ui.screens.RegisterDriverScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WaitingApprovalScreen
 import com.example.ui.theme.LocalVahanColors
 import com.example.ui.theme.SmartFleetTheme
+import kotlinx.coroutines.delay
 
 private data class NavTabItem(
     val label: String,
@@ -94,20 +96,19 @@ fun SmartFleetApp(
         val colors = LocalVahanColors.current
         val strings = LocalAppStrings.current
 
+        var showSplash by remember { mutableStateOf(true) }
         var showRegister by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         var activePodShipmentId by remember { mutableStateOf<String?>(null) }
         var selectedAdminShipmentId by remember { mutableStateOf<String?>(null) }
 
-        if (!state.isInitialized) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.bg),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = colors.brand)
-            }
+        LaunchedEffect(Unit) {
+            delay(1200L)
+            showSplash = false
+        }
+
+        if (showSplash || !state.isInitialized) {
+            SplashScreen(onFinished = { showSplash = false })
             return@SmartFleetTheme
         }
 
@@ -164,6 +165,7 @@ fun SmartFleetApp(
 
             showSettings -> {
                 SettingsScreen(
+                    user = currentUser,
                     preferences = state.preferences,
                     backendMode = state.backendMode,
                     isSyncing = state.isSyncing,
