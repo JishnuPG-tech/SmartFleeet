@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "SmartFleet",
+    "slug": "smartfleet",
+    "version": "2.6.1",
+    "orientation": "portrait",
+    "scheme": "smartfleet",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": false,
+    "android": {
+      "package": "com.smartfleet.logistics",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
+        "CALL_PHONE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+build/
+.gradle/
+.cxx/
+local.properties
+*.log
+__pycache__/
+*.pyc
+.env
+*.db
