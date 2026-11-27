@@ -1,0 +1,6 @@
+{
+  "name": "SmartFleet",
+  "description": "SmartFleet (Vahan) Kerala commercial lorry dispatch, live GPS telemetry, and bilingual Proof of Delivery app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

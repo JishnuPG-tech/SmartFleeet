@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vahan Light Theme Colors -->
+    <color name="vahan_bg_light">#FFF4F1EB</color>
+    <color name="vahan_surface_light">#FFFAF9F6</color>
+    <color name="vahan_surface_elevated_light">#FFFFFFFF</color>
+    <color name="vahan_surface_highlight_light">#FFEFECE5</color>
+    <color name="vahan_brand_primary">#FF477A72</color>
+    <color name="vahan_brand_tint">#FFDCE9E5</color>
+    <color name="vahan_text_primary">#FF242522</color>
+    <color name="vahan_text_secondary">#FF777971</color>
+    <color name="vahan_divider">#FFE8E5DE</color>
+    <color name="vahan_destructive">#FFB85E50</color>
+    <color name="vahan_status_waiting">#FF8A5E17</color>
+    <color name="vahan_status_running">#FF2563EB</color>
+    <color name="vahan_status_success">#FF35744A</color>
+    <color name="vahan_sos">#FFEF4444</color>
+
+    <!-- Vahan Dark Theme Colors -->
+    <color name="vahan_bg_dark">#FF161815</color>
+    <color name="vahan_surface_dark">#FF1F211E</color>
+    <color name="vahan_brand_dark">#FF6FA89F</color>
+    <color name="vahan_brand_tint_dark">#FF243531</color>
+    <color name="vahan_text_primary_dark">#FFEDEDE8</color>
+    <color name="vahan_text_secondary_dark">#FF9A9D94</color>
+    <color name="vahan_divider_dark">#FF2C2F2A</color>
+
+    <!-- Legacy references -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

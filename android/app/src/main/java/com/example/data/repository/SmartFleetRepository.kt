@@ -1,0 +1,606 @@
+package com.example.data.repository
+
+import com.example.BuildConfig
+import com.example.data.local.AlertEntity
+import com.example.data.local.KeralaHub
+import com.example.data.local.KeralaHubs
+import com.example.data.local.PinHasher
+import com.example.data.local.PodRecordEntity
+import com.example.data.local.ShipmentEntity
+import com.example.data.local.ShipmentEventEntity
+import com.example.data.local.SmartFleetDao
+import com.example.data.local.SmartFleetSeedData
+import com.example.data.local.TelemetryLogEntity
+import com.example.data.local.UserEntity
+import com.example.data.remote.RemoteAlertPayload
+import com.example.data.remote.RemoteClientFactory
+import com.example.data.remote.RemotePodPayload
+import com.example.data.remote.RemoteTelemetryPayload
+import com.example.data.remote.RemoteTripDto
+import com.example.data.remote.RemoteTripStatusPatch
+import com.example.data.remote.SyncBackendMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import kotlin.random.Random
+
+data class OtpVerificationResult(
+    val verified: Boolean,
+    val locked: Boolean,
+    val remainingAttempts: Int,
+)
+
+data class SyncSummary(
+    val mode: SyncBackendMode,
+    val syncedRecords: Int,
+    val message: String,
+)
+
+class SmartFleetRepository(
+    private val dao: SmartFleetDao,
+) {
+    private val nextJsApi = RemoteClientFactory.createNextJsApi()
+    private val supabaseApi = RemoteClientFactory.createSupabaseApi()
+    val backendMode: SyncBackendMode = RemoteClientFactory.detectBackendMode()
+
+    val usersFlow: Flow<List<UserEntity>> = dao.observeAllUsers()
+    val shipmentsFlow: Flow<List<ShipmentEntity>> = dao.observeAllShipments()
+    val eventsFlow: Flow<List<ShipmentEventEntity>> = dao.observeAllEvents()
+    val podRecordsFlow: Flow<List<PodRecordEntity>> = dao.observeAllPodRecords()
+    val alertsFlow: Flow<List<AlertEntity>> = dao.observeAlerts()
+
+    suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
+        SmartFleetSeedData.seedIfEmpty(dao)
+    }
+
+    suspend fun authenticate(phoneInput: String, pinInput: String): UserEntity? = withContext(Dispatchers.IO) {
+        val cleanPhone = phoneInput.filter(Char::isDigit).takeLast(10)
+        val cleanPin = pinInput.filter(Char::isDigit)
+        if (cleanPhone.length < 10 || cleanPin.length != 4) return@withContext null
+
+        val user = dao.getUserByPhone(cleanPhone) ?: return@withContext null
+        val expectedHash = PinHasher.hash(cleanPhone, cleanPin)
+        if (user.pinHash == expectedHash && user.status != "blocked") {
+            user
+        } else {
+            null
+        }
+    }
+
+    suspend fun getUserById(userId: String): UserEntity? = withContext(Dispatchers.IO) {
+        dao.getUserById(userId)
+    }
+
+    suspend fun registerDriver(
+        name: String,
+        phone: String,
+        vehiclePlate: String,
+        licenseNumber: String,
+        pin: String,
+    ): UserEntity = withContext(Dispatchers.IO) {
+        val cleanPhone = phone.filter(Char::isDigit).takeLast(10)
+        val newUser = UserEntity(
+            id = "d_${System.currentTimeMillis()}",
+            role = "driver",
+            name = name.trim(),
+            phone = cleanPhone,
+            pinHash = PinHasher.hash(cleanPhone, pin.filter(Char::isDigit)),
+            vehiclePlate = vehiclePlate.trim().uppercase(),
+            licenseNumber = licenseNumber.trim().uppercase(),
+            status = "pending",
+            online = false,
+        )
+        dao.upsertUser(newUser)
+        newUser
+    }
+
+    suspend fun approveDriver(driverId: String) = withContext(Dispatchers.IO) {
+        val driver = dao.getUserById(driverId) ?: return@withContext
+        dao.updateUser(driver.copy(status = "available", online = true))
+    }
+
+    suspend fun setDriverBlocked(driverId: String, blocked: Boolean) = withContext(Dispatchers.IO) {
+        val driver = dao.getUserById(driverId) ?: return@withContext
+        dao.updateUser(driver.copy(status = if (blocked) "blocked" else "available", online = !blocked))
+    }
+
+    suspend fun updateDriverProfile(
+        userId: String,
+        name: String,
+        vehiclePlate: String,
+        licenseNumber: String,
+    ) = withContext(Dispatchers.IO) {
+        val user = dao.getUserById(userId) ?: return@withContext
+        dao.updateUser(
+            user.copy(
+                name = name.trim(),
+                vehiclePlate = vehiclePlate.trim().uppercase(),
+                licenseNumber = licenseNumber.trim().uppercase(),
+            ),
+        )
+    }
+
+    suspend fun updateAdminProfile(
+        userId: String,
+        name: String,
+        company: String,
+        hub: String,
+        phone: String,
+    ) = withContext(Dispatchers.IO) {
+        val user = dao.getUserById(userId) ?: return@withContext
+        dao.updateUser(
+            user.copy(
+                name = name.trim(),
+                company = company.trim(),
+                hub = hub.trim(),
+                phone = phone.filter(Char::isDigit).takeLast(10),
+            ),
+        )
+    }
+
+    suspend fun dispatchShipment(
+        origin: KeralaHub,
+        destination: KeralaHub,
+        cargoTitle: String,
+        weightTons: Double,
+        receiverName: String,
+        receiverPhone: String,
+        driverId: String,
+        notes: String,
+        allowanceAmount: Int,
+        offlineForced: Boolean,
+    ): ShipmentEntity = withContext(Dispatchers.IO) {
+        val driver = dao.getUserById(driverId)
+        val tripNumber = Random.nextInt(1045, 9999)
+        val otp = Random.nextInt(100_000, 999_999).toString()
+        val distanceKm = KeralaHubs.calculateRoadDistanceKm(
+            origin.lat,
+            origin.lng,
+            destination.lat,
+            destination.lng,
+        )
+        val shipment = ShipmentEntity(
+            id = "TRIP-$tripNumber",
+            code = "SH-$tripNumber",
+            originCity = origin.name,
+            originCode = origin.code,
+            originLat = origin.lat,
+            originLng = origin.lng,
+            destCity = destination.name,
+            destCode = destination.code,
+            destLat = destination.lat,
+            destLng = destination.lng,
+            cargoTitle = cargoTitle.trim(),
+            weightTons = weightTons,
+            receiverName = receiverName.trim(),
+            receiverPhone = receiverPhone.filter(Char::isDigit).takeLast(10),
+            notes = notes.trim(),
+            driverId = driver?.id,
+            driverName = driver?.name,
+            truckPlate = driver?.vehiclePlate,
+            status = "assigned",
+            progress = 0f,
+            totalDistanceKm = distanceKm,
+            allowanceAmount = allowanceAmount,
+            isPaid = false,
+            otp = otp,
+            updatedAt = System.currentTimeMillis(),
+            syncPending = true,
+        )
+        dao.upsertShipment(shipment)
+        dao.insertEvent(
+            ShipmentEventEntity(
+                shipmentId = shipment.id,
+                type = "assigned",
+                text = "Dispatched to ${driver?.name ?: "driver"} (${driver?.vehiclePlate ?: "N/A"}) • OTP $otp",
+            ),
+        )
+        if (driver != null) {
+            dao.updateUser(driver.copy(status = "on_trip"))
+        }
+        if (!offlineForced) {
+            pushShipmentToRemote(shipment)
+        }
+        shipment
+    }
+
+    suspend fun transitionShipmentStatus(
+        shipmentId: String,
+        newStatus: String,
+        eventText: String,
+        progress: Float,
+        declineReason: String? = null,
+        offlineForced: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        val current = dao.getShipmentById(shipmentId) ?: return@withContext
+        val updated = current.copy(
+            status = newStatus,
+            progress = progress,
+            declineReason = declineReason ?: current.declineReason,
+            updatedAt = System.currentTimeMillis(),
+            syncPending = true,
+        )
+        dao.updateShipment(updated)
+        dao.insertEvent(
+            ShipmentEventEntity(
+                shipmentId = shipmentId,
+                type = newStatus,
+                text = eventText,
+            ),
+        )
+        if (newStatus in listOf("declined", "cancelled", "delivered") && current.driverId != null) {
+            dao.getUserById(current.driverId)?.let { drv ->
+                val completed = if (newStatus == "delivered") drv.totalTripsCompleted + 1 else drv.totalTripsCompleted
+                dao.updateUser(drv.copy(status = "available", totalTripsCompleted = completed))
+            }
+        }
+        if (!offlineForced) {
+            patchShipmentStatusRemote(updated)
+        }
+    }
+
+    suspend fun verifyDeliveryOtp(shipmentId: String, enteredOtp: String): OtpVerificationResult =
+        withContext(Dispatchers.IO) {
+            val shipment = dao.getShipmentById(shipmentId)
+                ?: return@withContext OtpVerificationResult(false, false, 0)
+            if (shipment.otpLocked) {
+                return@withContext OtpVerificationResult(false, true, 0)
+            }
+            val cleaned = enteredOtp.filter(Char::isDigit)
+            if (cleaned == shipment.otp) {
+                OtpVerificationResult(verified = true, locked = false, remainingAttempts = 5 - shipment.otpAttempts)
+            } else {
+                val attempts = shipment.otpAttempts + 1
+                val locked = attempts >= 5
+                dao.updateShipment(
+                    shipment.copy(
+                        otpAttempts = attempts,
+                        otpLocked = locked,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+                if (locked) {
+                    dao.insertEvent(
+                        ShipmentEventEntity(
+                            shipmentId = shipmentId,
+                            type = "otp_locked",
+                            text = "Delivery OTP locked after 5 failed attempts. Admin override required.",
+                        ),
+                    )
+                }
+                OtpVerificationResult(
+                    verified = false,
+                    locked = locked,
+                    remainingAttempts = (5 - attempts).coerceAtLeast(0),
+                )
+            }
+        }
+
+    suspend fun submitProofOfDelivery(
+        shipmentId: String,
+        otpCode: String,
+        photoPath: String,
+        signatureSvg: String,
+        offlineForced: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
+        val pod = PodRecordEntity(
+            shipmentId = shipmentId,
+            otpCode = otpCode,
+            photoPath = photoPath,
+            signatureSvg = signatureSvg,
+            recipientName = shipment.receiverName,
+            syncPending = true,
+        )
+        dao.upsertPodRecord(pod)
+        transitionShipmentStatus(
+            shipmentId = shipmentId,
+            newStatus = "delivered",
+            eventText = "Delivered! OTP verified, dockside photo captured & consignee signed.",
+            progress = 1.0f,
+            offlineForced = offlineForced,
+        )
+        if (!offlineForced) {
+            pushPodRemote(pod)
+        }
+    }
+
+    suspend fun adminOverrideOtp(
+        shipmentId: String,
+        reason: String,
+        offlineForced: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
+        val updated = shipment.copy(
+            status = "delivered",
+            progress = 1.0f,
+            otpLocked = false,
+            overrideReason = reason.trim(),
+            updatedAt = System.currentTimeMillis(),
+            syncPending = true,
+        )
+        dao.updateShipment(updated)
+        dao.insertEvent(
+            ShipmentEventEntity(
+                shipmentId = shipmentId,
+                type = "override",
+                text = "Admin OTP Override: ${reason.trim()}",
+            ),
+        )
+        shipment.driverId?.let { drvId ->
+            dao.getUserById(drvId)?.let { drv ->
+                dao.updateUser(drv.copy(status = "available", totalTripsCompleted = drv.totalTripsCompleted + 1))
+            }
+        }
+        if (!offlineForced) {
+            patchShipmentStatusRemote(updated)
+        }
+    }
+
+    suspend fun reassignShipment(shipmentId: String, newDriverId: String) = withContext(Dispatchers.IO) {
+        val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
+        val newDriver = dao.getUserById(newDriverId) ?: return@withContext
+
+        shipment.driverId?.let { oldId ->
+            if (oldId != newDriverId) {
+                dao.getUserById(oldId)?.let { old -> dao.updateUser(old.copy(status = "available")) }
+            }
+        }
+        dao.updateUser(newDriver.copy(status = "on_trip"))
+        dao.updateShipment(
+            shipment.copy(
+                driverId = newDriver.id,
+                driverName = newDriver.name,
+                truckPlate = newDriver.vehiclePlate,
+                status = "assigned",
+                declineReason = null,
+                updatedAt = System.currentTimeMillis(),
+                syncPending = true,
+            ),
+        )
+        dao.insertEvent(
+            ShipmentEventEntity(
+                shipmentId = shipmentId,
+                type = "reassigned",
+                text = "Reassigned to ${newDriver.name} (${newDriver.vehiclePlate})",
+            ),
+        )
+    }
+
+    suspend fun recordLiveTelemetry(
+        shipmentId: String,
+        lat: Double,
+        lng: Double,
+        speedKmh: Double,
+        heading: Double,
+        offlineForced: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
+        val remainingKm = KeralaHubs.calculateRoadDistanceKm(lat, lng, shipment.destLat, shipment.destLng)
+        val computedProgress = if (shipment.totalDistanceKm > 0) {
+            (1f - remainingKm.toFloat() / shipment.totalDistanceKm.toFloat()).coerceIn(0.08f, 0.96f)
+        } else {
+            shipment.progress
+        }
+
+        dao.updateShipment(
+            shipment.copy(
+                lastLat = lat,
+                lastLng = lng,
+                lastSpeedKmh = speedKmh,
+                progress = if (shipment.status == "transit") maxOf(shipment.progress, computedProgress) else shipment.progress,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+        val plate = shipment.truckPlate ?: "UNKNOWN"
+        dao.insertTelemetry(
+            TelemetryLogEntity(
+                shipmentId = shipmentId,
+                truckPlate = plate,
+                latitude = lat,
+                longitude = lng,
+                speedKmh = speedKmh,
+                heading = heading,
+                syncPending = true,
+            ),
+        )
+        if (!offlineForced) {
+            pushTelemetryRemote(
+                RemoteTelemetryPayload(
+                    truckPlate = plate,
+                    tripId = shipmentId,
+                    latitude = lat,
+                    longitude = lng,
+                    speedKmh = speedKmh,
+                    heading = heading,
+                ),
+            )
+        }
+    }
+
+    suspend fun raiseSosAlert(
+        shipment: ShipmentEntity?,
+        driver: UserEntity,
+        lat: Double?,
+        lng: Double?,
+        offlineForced: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val coords = if (lat != null && lng != null) {
+            " at %.4f, %.4f".format(lat, lng)
+        } else {
+            ""
+        }
+        val alert = AlertEntity(
+            id = "sos-${UUID.randomUUID().toString().take(8)}",
+            truckPlate = driver.vehiclePlate.ifBlank { "KL-FLEET" },
+            shipmentId = shipment?.id,
+            severity = "critical",
+            title = "Driver SOS: ${driver.name}",
+            description = "Emergency assistance triggered for ${shipment?.code ?: "Active Unit"}$coords. Phone: ${driver.phone}",
+            isResolved = false,
+        )
+        dao.upsertAlert(alert)
+        if (shipment != null) {
+            dao.insertEvent(
+                ShipmentEventEntity(
+                    shipmentId = shipment.id,
+                    type = "sos",
+                    text = "SOS emergency alert broadcast to Kochi Hub$coords",
+                ),
+            )
+        }
+        if (!offlineForced) {
+            pushAlertRemote(
+                RemoteAlertPayload(
+                    truckPlate = alert.truckPlate,
+                    tripId = alert.shipmentId,
+                    severity = alert.severity,
+                    title = alert.title,
+                    description = alert.description,
+                ),
+            )
+        }
+    }
+
+    suspend fun resolveAlert(alertId: String) = withContext(Dispatchers.IO) {
+        dao.resolveAlert(alertId)
+    }
+
+    suspend fun syncPendingRecords(offlineForced: Boolean): SyncSummary = withContext(Dispatchers.IO) {
+        if (offlineForced || backendMode == SyncBackendMode.OFFLINE_LOCAL) {
+            return@withContext SyncSummary(
+                mode = SyncBackendMode.OFFLINE_LOCAL,
+                syncedRecords = 0,
+                message = "Saved in local offline cache. Add NEXTJS_API_URL or SUPABASE_URL in AI Studio Secrets to sync live.",
+            )
+        }
+        var synced = 0
+        for (shipment in dao.getPendingSyncShipments()) {
+            if (pushShipmentToRemote(shipment)) {
+                dao.updateShipment(shipment.copy(syncPending = false))
+                synced++
+            }
+        }
+        for (pod in dao.getPendingSyncPods()) {
+            if (pushPodRemote(pod)) {
+                dao.upsertPodRecord(pod.copy(syncPending = false))
+                synced++
+            }
+        }
+        val telemetry = dao.getPendingTelemetry()
+        val syncedIds = mutableListOf<Long>()
+        for (item in telemetry) {
+            val ok = pushTelemetryRemote(
+                RemoteTelemetryPayload(
+                    truckPlate = item.truckPlate,
+                    tripId = item.shipmentId,
+                    latitude = item.latitude,
+                    longitude = item.longitude,
+                    speedKmh = item.speedKmh,
+                    heading = item.heading,
+                ),
+            )
+            if (ok) syncedIds.add(item.id)
+        }
+        if (syncedIds.isNotEmpty()) {
+            dao.markTelemetrySynced(syncedIds)
+            synced += syncedIds.size
+        }
+
+        val label = if (backendMode == SyncBackendMode.NEXTJS_API) "Next.js API" else "Supabase"
+        SyncSummary(
+            mode = backendMode,
+            syncedRecords = synced,
+            message = "Synced $synced pending records with $label.",
+        )
+    }
+
+    private fun ShipmentEntity.toRemoteDto() = RemoteTripDto(
+        id = id,
+        originCity = originCity,
+        originCode = originCode,
+        originLat = originLat,
+        originLng = originLng,
+        destCity = destCity,
+        destCode = destCode,
+        destLat = destLat,
+        destLng = destLng,
+        cargoTitle = cargoTitle,
+        weightTons = weightTons,
+        truckPlate = truckPlate,
+        driverId = driverId,
+        status = status,
+        totalDistanceKm = totalDistanceKm.toDouble(),
+        distanceDoneKm = (totalDistanceKm * progress).toDouble(),
+        allowanceAmount = allowanceAmount,
+        isPaid = isPaid,
+    )
+
+    private suspend fun pushShipmentToRemote(shipment: ShipmentEntity): Boolean = runCatching {
+        val dto = shipment.toRemoteDto()
+        when (backendMode) {
+            SyncBackendMode.NEXTJS_API -> nextJsApi?.createTrip(dto)?.isSuccessful == true
+            SyncBackendMode.SUPABASE_DIRECT -> {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi?.upsertTrip(key, "Bearer $key", trip = dto)?.isSuccessful == true
+            }
+            SyncBackendMode.OFFLINE_LOCAL -> false
+        }
+    }.getOrDefault(false)
+
+    private suspend fun patchShipmentStatusRemote(shipment: ShipmentEntity): Boolean = runCatching {
+        val patch = RemoteTripStatusPatch(
+            status = shipment.status,
+            distanceDoneKm = (shipment.totalDistanceKm * shipment.progress).toDouble(),
+        )
+        when (backendMode) {
+            SyncBackendMode.NEXTJS_API -> nextJsApi?.updateTripStatus(shipment.id, patch)?.isSuccessful == true
+            SyncBackendMode.SUPABASE_DIRECT -> {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi?.patchTripStatus(key, "Bearer $key", "eq.${shipment.id}", patch)?.isSuccessful == true
+            }
+            SyncBackendMode.OFFLINE_LOCAL -> false
+        }
+    }.getOrDefault(false)
+
+    private suspend fun pushPodRemote(pod: PodRecordEntity): Boolean = runCatching {
+        val payload = RemotePodPayload(
+            tripId = pod.shipmentId,
+            otpCode = pod.otpCode,
+            photoUrl = pod.photoPath,
+            signatureSvg = pod.signatureSvg,
+            recipientName = pod.recipientName,
+        )
+        when (backendMode) {
+            SyncBackendMode.NEXTJS_API -> nextJsApi?.submitPod(payload)?.isSuccessful == true
+            SyncBackendMode.SUPABASE_DIRECT -> {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi?.insertPod(key, "Bearer $key", payload = payload)?.isSuccessful == true
+            }
+            SyncBackendMode.OFFLINE_LOCAL -> false
+        }
+    }.getOrDefault(false)
+
+    private suspend fun pushTelemetryRemote(payload: RemoteTelemetryPayload): Boolean = runCatching {
+        when (backendMode) {
+            SyncBackendMode.NEXTJS_API -> nextJsApi?.pushTelemetry(payload)?.isSuccessful == true
+            SyncBackendMode.SUPABASE_DIRECT -> {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi?.insertTelemetry(key, "Bearer $key", payload)?.isSuccessful == true
+            }
+            SyncBackendMode.OFFLINE_LOCAL -> false
+        }
+    }.getOrDefault(false)
+
+    private suspend fun pushAlertRemote(payload: RemoteAlertPayload): Boolean = runCatching {
+        when (backendMode) {
+            SyncBackendMode.NEXTJS_API -> nextJsApi?.pushAlert(payload)?.isSuccessful == true
+            SyncBackendMode.SUPABASE_DIRECT -> {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi?.insertAlert(key, "Bearer $key", payload)?.isSuccessful == true
+            }
+            SyncBackendMode.OFFLINE_LOCAL -> false
+        }
+    }.getOrDefault(false)
+}

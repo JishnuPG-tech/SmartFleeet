@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">SmartFleet</string>
+    <string name="vahan_brand_subtitle">Vahan • Kerala Freight Logistics</string>
+    <string name="cd_vahan_logo">SmartFleet Vahan logo</string>
+    <string name="cd_hero_illustration">Kerala coastal commercial freight lorry illustration</string>
+    <string name="cd_camera_capture">Capture delivery proof photo</string>
+    <string name="cd_signature_pad">Consignee signature drawing canvas</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_back">Navigate back</string>
+</resources>
