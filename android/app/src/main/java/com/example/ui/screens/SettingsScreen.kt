@@ -273,18 +273,18 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
 
                     // Theme Appearance
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             strings.appearance,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.text,
                             fontWeight = FontWeight.Bold,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             listOf(
                                 ThemeMode.LIGHT to strings.themeLight,
                                 ThemeMode.DARK to strings.themeDark,
@@ -294,13 +294,21 @@ fun SettingsScreen(
                                     selected = preferences.themeMode == mode,
                                     onClick = { onThemeChange(mode) },
                                     label = {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     },
-                                    modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_theme_${mode.name.lowercase()}"),
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.brand,
                                         selectedLabelColor = colors.onBrand,
@@ -349,41 +357,6 @@ fun SettingsScreen(
                             checked = preferences.offlineMode,
                             onCheckedChange = onOfflineModeChange,
                             modifier = Modifier.testTag("settings_offline_switch"),
-                        )
-                    }
-                }
-
-                // Backend & Sync Status Card
-                VahanGroupedCard(
-                    title = strings.backendSyncHeader,
-                    trailing = {
-                        val (chipStatus, label) = when {
-                            preferences.offlineMode -> "waiting" to "Offline"
-                            backendMode == SyncBackendMode.NEXTJS_API -> "active" to "API Sync"
-                            backendMode == SyncBackendMode.SUPABASE_DIRECT -> "active" to "Supabase"
-                            else -> "waiting" to "Local Cache"
-                        }
-                        VahanStatusChip(status = chipStatus, label = label)
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (preferences.offlineMode) "Offline Cache Active" else "Room DB · Ready",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                        )
-                        VahanButton(
-                            text = if (isSyncing) "Syncing…" else strings.btnSyncNow,
-                            style = VahanButtonStyle.SECONDARY,
-                            icon = Icons.Filled.Sync,
-                            enabled = !isSyncing,
-                            onClick = onSyncNow,
-                            modifier = Modifier.width(130.dp),
-                            tag = "settings_sync_now_button",
                         )
                     }
                 }

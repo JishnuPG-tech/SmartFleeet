@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -294,7 +295,13 @@ private fun DriverShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("${strings.appName} • ${tabs[selectedTab].label}") },
+                    title = {
+                        Text(
+                            text = strings.appName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
                     actions = {
                         IconButton(
                             onClick = onOpenSettings,
@@ -425,7 +432,13 @@ private fun AdminShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("${strings.appName} • ${tabs[selectedTab].label}") },
+                    title = {
+                        Text(
+                            text = strings.appName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
                     actions = {
                         IconButton(
                             onClick = onOpenSettings,

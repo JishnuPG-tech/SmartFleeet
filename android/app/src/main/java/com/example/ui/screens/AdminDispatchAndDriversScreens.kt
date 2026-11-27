@@ -19,11 +19,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -331,6 +340,7 @@ fun AdminDriversScreen(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
     val roster = remember(drivers) { drivers.filter { it.role == "driver" } }
+    var selectedDriverModal by remember { mutableStateOf<UserEntity?>(null) }
 
     Box(
         modifier = Modifier
@@ -343,12 +353,13 @@ fun AdminDriversScreen(
                 .widthIn(max = 640.dp)
                 .fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 Text(
-                    text = "${strings.driversRosterTitle} (${roster.size})",
-                    style = MaterialTheme.typography.headlineMedium,
+                    text = strings.driversRosterTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = colors.text,
                 )
             }
@@ -360,53 +371,160 @@ fun AdminDriversScreen(
                     "blocked" -> strings.statusBlocked
                     else -> strings.statusOffline
                 }
-                VahanGroupedCard(
-                    title = driver.name,
-                    trailing = { VahanStatusChip(status = driver.status, label = statusLabel) },
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.divider),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedDriverModal = driver }
+                        .testTag("admin_driver_item_${driver.id}"),
                 ) {
-                    Text(
-                        text = "${driver.vehiclePlate} • +91 ${driver.phone}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.text,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "License: ${driver.licenseNumber.ifBlank { "Pending verification" }} • ${driver.totalTripsCompleted} trips",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (driver.status == "pending") {
-                            VahanButton(
-                                text = strings.btnApproveDriver,
-                                icon = Icons.Filled.CheckCircle,
-                                onClick = { onApprove(driver.id) },
-                                modifier = Modifier.weight(1f),
-                                tag = "approve_driver_${driver.id}",
-                            )
-                        } else if (driver.status == "blocked") {
-                            VahanButton(
-                                text = strings.btnUnblockDriver,
-                                style = VahanButtonStyle.SECONDARY,
-                                onClick = { onToggleBlock(driver.id, false) },
-                                modifier = Modifier.weight(1f),
-                                tag = "unblock_driver_${driver.id}",
-                            )
-                        } else {
-                            VahanButton(
-                                text = strings.btnBlockDriver,
-                                style = VahanButtonStyle.OUTLINE,
-                                icon = Icons.Filled.Block,
-                                onClick = { onToggleBlock(driver.id, true) },
-                                modifier = Modifier.weight(1f),
-                                tag = "block_driver_${driver.id}",
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.brandLight),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = driver.name.firstOrNull()?.uppercase() ?: "D",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = driver.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.text,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
+                        VahanStatusChip(status = driver.status, label = statusLabel)
                     }
                 }
             }
         }
+    }
+
+    if (selectedDriverModal != null) {
+        val driver = selectedDriverModal!!
+        val statusLabel = when (driver.status) {
+            "available" -> strings.statusAvailable
+            "on_trip" -> strings.statusOnTrip
+            "pending" -> strings.statusPending
+            "blocked" -> strings.statusBlocked
+            else -> strings.statusOffline
+        }
+        AlertDialog(
+            onDismissRequest = { selectedDriverModal = null },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        driver.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    VahanStatusChip(status = driver.status, label = statusLabel)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(strings.phoneLabel, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("+91 ${driver.phone}", style = MaterialTheme.typography.bodySmall, color = colors.text, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = colors.divider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(strings.vehiclePlateLabel, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(driver.vehiclePlate.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = colors.text, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = colors.divider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(strings.licenseLabel, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(driver.licenseNumber.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = colors.text, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = colors.divider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Completed Trips", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("${driver.totalTripsCompleted}", style = MaterialTheme.typography.bodySmall, color = colors.text, fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    if (driver.status == "pending") {
+                        VahanButton(
+                            text = strings.btnApproveDriver,
+                            icon = Icons.Filled.CheckCircle,
+                            onClick = {
+                                onApprove(driver.id)
+                                selectedDriverModal = null
+                            },
+                            tag = "approve_driver_${driver.id}",
+                        )
+                    } else if (driver.status == "blocked") {
+                        VahanButton(
+                            text = strings.btnUnblockDriver,
+                            style = VahanButtonStyle.SECONDARY,
+                            onClick = {
+                                onToggleBlock(driver.id, false)
+                                selectedDriverModal = null
+                            },
+                            tag = "unblock_driver_${driver.id}",
+                        )
+                    } else {
+                        VahanButton(
+                            text = strings.btnBlockDriver,
+                            style = VahanButtonStyle.DESTRUCTIVE,
+                            icon = Icons.Filled.Block,
+                            onClick = {
+                                onToggleBlock(driver.id, true)
+                                selectedDriverModal = null
+                            },
+                            tag = "block_driver_${driver.id}",
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { selectedDriverModal = null }) {
+                    Text(strings.btnCancel, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
     }
 }
 

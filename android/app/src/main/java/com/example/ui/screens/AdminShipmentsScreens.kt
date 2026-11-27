@@ -142,69 +142,16 @@ fun AdminShipmentsScreen(
                 }
             }
 
-            // Operational Alerts
-            if (unresolvedAlerts.isNotEmpty()) {
-                item {
-                    VahanGroupedCard(title = "${strings.alertsHeader} (${unresolvedAlerts.size})") {
-                        unresolvedAlerts.forEachIndexed { idx, alert ->
-                            if (idx > 0) Spacer(Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (alert.severity == "critical") colors.destructiveSoft else colors.statusWaitingSoft,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.Top,
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Warning,
-                                            contentDescription = null,
-                                            tint = if (alert.severity == "critical") colors.destructive else colors.statusWaiting,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Column {
-                                            Text(
-                                                text = "${alert.title} • ${alert.truckPlate}",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = colors.text,
-                                            )
-                                            Text(
-                                                text = alert.description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = colors.textSecondary,
-                                            )
-                                        }
-                                    }
-                                    TextButton(
-                                        onClick = { onResolveAlert(alert.id) },
-                                        modifier = Modifier.testTag("resolve_alert_${alert.id}"),
-                                    ) {
-                                        Text(strings.btnResolveAlert)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // Search & Filters
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text(strings.searchPlaceholder) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        placeholder = { Text(strings.searchPlaceholder, style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("admin_search_input"),
@@ -221,7 +168,7 @@ fun AdminShipmentsScreen(
                             FilterChip(
                                 selected = selectedFilter == key,
                                 onClick = { selectedFilter = key },
-                                label = { Text(label) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.testTag("admin_filter_$key"),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.brand,
@@ -239,7 +186,7 @@ fun AdminShipmentsScreen(
                     VahanGroupedCard {
                         Text(
                             text = strings.emptyShipments,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
                     }
@@ -247,7 +194,7 @@ fun AdminShipmentsScreen(
             } else {
                 items(filteredShipments, key = { it.id }) { shipment ->
                     VahanGroupedCard(
-                        title = "${shipment.code} • ${shipment.driverName ?: "Unassigned"}",
+                        title = "${shipment.code} · ${shipment.driverName ?: "Unassigned"}",
                         trailing = { VahanStatusChip(status = shipment.status) },
                         modifier = Modifier
                             .clickable { onSelectShipment(shipment.id) }
@@ -261,21 +208,23 @@ fun AdminShipmentsScreen(
                             progress = shipment.progress,
                             distanceKm = shipment.totalDistanceKm,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "${shipment.cargoTitle} (${shipment.weightTons} T)",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = colors.text,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = shipment.truckPlate ?: "",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.brand,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -311,7 +260,13 @@ fun AdminShipmentDetailScreen(
         containerColor = colors.bg,
         topBar = {
             TopAppBar(
-                title = { Text("${strings.shipmentDetailTitle} • ${shipment.code}") },
+                title = {
+                    Text(
+                        shipment.code,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
                         Icon(
@@ -342,7 +297,7 @@ fun AdminShipmentDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 VahanGroupedCard(
-                    title = "${shipment.code} (${shipment.id})",
+                    title = shipment.code,
                     trailing = { VahanStatusChip(status = shipment.status) },
                 ) {
                     KeralaRouteCorridor(
@@ -353,11 +308,17 @@ fun AdminShipmentDetailScreen(
                         progress = shipment.progress,
                         distanceKm = shipment.totalDistanceKm,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text(shipment.cargoTitle, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        "${shipment.weightTons} T • Driver: ${shipment.driverName ?: "None"} (${shipment.truckPlate ?: "N/A"})",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.text,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Driver: ${shipment.driverName ?: "Unassigned"} · ${shipment.truckPlate ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
                 }
@@ -369,19 +330,29 @@ fun AdminShipmentDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text(shipment.receiverName, style = MaterialTheme.typography.titleMedium, color = colors.text)
-                            Text("+91 ${shipment.receiverPhone}", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text(
+                                shipment.receiverName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.text,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "+91 ${shipment.receiverPhone}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
                         }
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (shipment.otpLocked) colors.destructiveSoft else colors.brandLight,
                         ) {
                             Text(
-                                text = if (shipment.otpLocked) "OTP LOCKED" else "OTP: ${shipment.otp}",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = if (shipment.otpLocked) "LOCKED" else "OTP: ${shipment.otp}",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (shipment.otpLocked) colors.destructive else colors.brand,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
                     }
@@ -390,16 +361,17 @@ fun AdminShipmentDetailScreen(
                 if (shipment.lastLat != null && shipment.lastLng != null) {
                     VahanGroupedCard(title = strings.liveTelemetryHeader) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.GpsFixed, contentDescription = null, tint = colors.brand)
-                            Spacer(Modifier.width(10.dp))
+                            Icon(Icons.Filled.GpsFixed, contentDescription = null, tint = colors.brand, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Lat %.5f, Lng %.5f".format(shipment.lastLat, shipment.lastLng),
+                                    text = "%.5f, %.5f".format(shipment.lastLat, shipment.lastLng),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.text,
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "Speed: %.1f km/h • Progress: ${(shipment.progress * 100).toInt()}%".format(shipment.lastSpeedKmh),
+                                    text = "%.1f km/h · ${(shipment.progress * 100).toInt()}% completed".format(shipment.lastSpeedKmh),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                 )
@@ -411,12 +383,13 @@ fun AdminShipmentDetailScreen(
                 if (podRecord != null) {
                     VahanGroupedCard(title = strings.podRecordHeader) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.statusSuccess)
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.statusSuccess, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Verified OTP ${podRecord.otpCode} • Signed by ${podRecord.recipientName}",
-                                style = MaterialTheme.typography.bodyMedium,
+                                "OTP ${podRecord.otpCode} · ${podRecord.recipientName}",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = colors.statusSuccess,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                         if (podRecord.photoPath.isNotBlank() && File(podRecord.photoPath).exists()) {
@@ -427,8 +400,8 @@ fun AdminShipmentDetailScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(180.dp)
-                                    .clip(RoundedCornerShape(14.dp)),
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
                             )
                         }
                     }
@@ -486,7 +459,7 @@ fun AdminShipmentDetailScreen(
                     } else {
                         availableDrivers.forEach { drv ->
                             VahanButton(
-                                text = "${drv.name} (${drv.vehiclePlate})",
+                                text = "${drv.name} · ${drv.vehiclePlate}",
                                 style = VahanButtonStyle.OUTLINE,
                                 onClick = {
                                     onReassign(shipment.id, drv.id)

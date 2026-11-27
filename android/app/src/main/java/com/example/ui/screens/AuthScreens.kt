@@ -602,7 +602,7 @@ fun LoginScreen(
                             errorMsg = null
                         },
                         modifier = Modifier.testTag("demo_driver_chip"),
-                        label = { Text("Driver (Raju)", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(strings.demoDriverChip, style = MaterialTheme.typography.labelSmall) },
                     )
                     Spacer(Modifier.width(6.dp))
                     AssistChip(
@@ -622,7 +622,7 @@ fun LoginScreen(
                             errorMsg = null
                         },
                         modifier = Modifier.testTag("demo_admin_chip"),
-                        label = { Text("Fleet Admin", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(strings.demoAdminChip, style = MaterialTheme.typography.labelSmall) },
                     )
                 }
             }
