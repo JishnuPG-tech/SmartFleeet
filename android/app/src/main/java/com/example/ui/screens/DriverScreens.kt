@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,14 +35,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +70,6 @@ import com.example.ui.components.KeralaRouteCorridor
 import com.example.ui.components.VahanButton
 import com.example.ui.components.VahanButtonStyle
 import com.example.ui.components.VahanGroupedCard
-import com.example.ui.components.VahanMetricTile
 import com.example.ui.components.VahanStatusChip
 import com.example.ui.components.VahanTimeline
 import com.example.ui.theme.LocalVahanColors
@@ -90,7 +88,7 @@ fun DriverTripsScreen(
     onMarkArriving: (String) -> Unit,
     onStartGps: (String) -> Unit,
     onOpenPod: (String) -> Unit,
-    onTriggerSos: (ShipmentEntity?) -> Unit,
+    onTriggerSos: (ShipmentEntity?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = LocalVahanColors.current
@@ -108,11 +106,10 @@ fun DriverTripsScreen(
     }
 
     var selectedSegment by remember {
-        mutableIntStateOf(if (activeTrips.isNotEmpty()) 1 else if (newJobs.isNotEmpty()) 0 else 1)
+        mutableIntStateOf(if (newJobs.isNotEmpty()) 0 else if (activeTrips.isNotEmpty()) 1 else 0)
     }
     var declineTargetId by remember { mutableStateOf<String?>(null) }
     var startTripConfirmId by remember { mutableStateOf<String?>(null) }
-    var sosConfirmOpen by remember { mutableStateOf(false) }
 
     var hasLocationPermission by remember {
         mutableStateOf(
@@ -148,12 +145,12 @@ fun DriverTripsScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .widthIn(max = 520.dp)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Driver Header Banner + SOS
+            // Driver Header Banner (Clean, minimal, NO SOS!)
             item {
                 VahanGroupedCard {
                     Row(
@@ -161,59 +158,57 @@ fun DriverTripsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = driver.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = colors.text,
-                            )
-                            Text(
-                                text = driver.vehiclePlate.ifBlank { "KL Fleet Unit" },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.brand,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        Surface(
-                            onClick = { sosConfirmOpen = true },
-                            shape = RoundedCornerShape(14.dp),
-                            color = colors.destructiveSoft,
-                            modifier = Modifier.testTag("driver_sos_button"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.brandLight),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Icon(
-                                    Icons.Filled.Warning,
-                                    contentDescription = strings.btnSosAlert,
-                                    tint = colors.sos,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = strings.btnSosAlert,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.sos,
+                                    text = driver.name.firstOrNull()?.uppercase() ?: "D",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = driver.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.text,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = driver.vehiclePlate.ifBlank { "KL 07 Fleet Unit" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }
+                        VahanStatusChip(
+                            status = "active",
+                            label = "Online",
+                        )
                     }
                 }
             }
 
-            // Live GPS Banner when trip is in transit
+            // Live GPS Status Banner when in transit
             if (activeTransitTrip != null) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (isTrackingGps) colors.brandLight else colors.statusWaitingSoft,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -222,34 +217,18 @@ fun DriverTripsScreen(
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Icon(
-                                    if (isTrackingGps) Icons.Filled.GpsFixed else Icons.Filled.MyLocation,
+                                    imageVector = Icons.Filled.GpsFixed,
                                     contentDescription = null,
                                     tint = if (isTrackingGps) colors.brand else colors.statusWaiting,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = if (isTrackingGps) strings.gpsActiveBanner else strings.gpsPermissionNeeded,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.text,
-                                    )
-                                    val gpsText = if (liveGps != null) {
-                                        "%.4f, %.4f • %.0f km/h".format(
-                                            liveGps.latitude,
-                                            liveGps.longitude,
-                                            liveGps.speedKmh,
-                                        )
-                                    } else if (activeTransitTrip.lastLat != null && activeTransitTrip.lastLng != null) {
-                                        "%.4f, %.4f".format(activeTransitTrip.lastLat, activeTransitTrip.lastLng)
-                                    } else {
-                                        "Acquiring GPS fix..."
-                                    }
-                                    Text(
-                                        text = gpsText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary,
-                                    )
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (isTrackingGps) "Sharing location with dispatch" else "GPS connecting…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.text,
+                                    fontWeight = FontWeight.Medium,
+                                )
                             }
                             if (!hasLocationPermission) {
                                 TextButton(
@@ -263,7 +242,7 @@ fun DriverTripsScreen(
                                     },
                                     modifier = Modifier.testTag("enable_gps_button"),
                                 ) {
-                                    Text(strings.btnEnableGps)
+                                    Text(strings.btnEnableGps, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -271,35 +250,49 @@ fun DriverTripsScreen(
                 }
             }
 
-            // Segmented Tabs
+            // Segmented Filter Tabs: New | Active | Done (Clean, balanced 1/3, never truncates!)
             item {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(1.dp, colors.divider),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(
-                        "${strings.driverNewJobs} (${newJobs.size})",
-                        "${strings.driverActiveTrip} (${activeTrips.size})",
-                        "${strings.driverHistory} (${completedTrips.size})",
-                    ).forEachIndexed { idx, title ->
-                        FilterChip(
-                            selected = selectedSegment == idx,
-                            onClick = { selectedSegment = idx },
-                            label = { Text(title, maxLines = 1) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("driver_segment_$idx"),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.brand,
-                                selectedLabelColor = colors.onBrand,
-                                containerColor = colors.surfaceElevated,
-                                labelColor = colors.text,
-                            ),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(2.dp),
+                    ) {
+                        val tabs = listOf(
+                            strings.driverNewJobs to newJobs.size,
+                            strings.driverActiveTrip to activeTrips.size,
+                            strings.driverHistory to completedTrips.size,
                         )
+                        tabs.forEachIndexed { idx, (label, count) ->
+                            val isSelected = selectedSegment == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) colors.brand else colors.surfaceElevated)
+                                    .clickable { selectedSegment = idx }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "$label ($count)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) colors.onBrand else colors.text,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }
 
+            // List of trips for selected tab
             val visibleList = when (selectedSegment) {
                 0 -> newJobs
                 1 -> activeTrips
@@ -312,34 +305,25 @@ fun DriverTripsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                                .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(
-                                Icons.Filled.LocalShipping,
+                                imageVector = Icons.Filled.LocalShipping,
                                 contentDescription = null,
                                 tint = colors.textTertiary,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(36.dp),
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = when (selectedSegment) {
                                     0 -> strings.noNewJobs
                                     1 -> strings.noActiveTrip
                                     else -> strings.noHistory
                                 },
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = colors.text,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = when (selectedSegment) {
-                                    0 -> strings.noNewJobsSub
-                                    1 -> strings.noActiveTripSub
-                                    else -> ""
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -368,14 +352,14 @@ fun DriverTripsScreen(
         }
     }
 
-    // Decline Reason Dialog
+    // Decline Dialog
     if (declineTargetId != null) {
         val target = declineTargetId!!
         AlertDialog(
             onDismissRequest = { declineTargetId = null },
-            title = { Text(strings.declineModalTitle) },
+            title = { Text(strings.declineModalTitle, style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(strings.reasonVehicle, strings.reasonUnwell, strings.reasonOther).forEach { reason ->
                         VahanButton(
                             text = reason,
@@ -395,13 +379,13 @@ fun DriverTripsScreen(
         )
     }
 
-    // Start Trip Confirmation Dialog
+    // Start Trip Confirm Dialog
     if (startTripConfirmId != null) {
         val target = startTripConfirmId!!
         AlertDialog(
             onDismissRequest = { startTripConfirmId = null },
-            title = { Text(strings.confirmStartTitle) },
-            text = { Text(strings.confirmStartDesc) },
+            title = { Text(strings.confirmStartTitle, style = MaterialTheme.typography.titleMedium) },
+            text = { Text(strings.confirmStartDesc, style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -420,34 +404,11 @@ fun DriverTripsScreen(
                     },
                     modifier = Modifier.testTag("confirm_start_trip_button"),
                 ) {
-                    Text(strings.btnConfirm)
+                    Text(strings.btnConfirm, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { startTripConfirmId = null }) { Text(strings.btnCancel) }
-            },
-        )
-    }
-
-    // SOS Confirmation Dialog
-    if (sosConfirmOpen) {
-        AlertDialog(
-            onDismissRequest = { sosConfirmOpen = false },
-            title = { Text(strings.btnSosAlert) },
-            text = { Text("Broadcast an emergency SOS alert with your live location to Kochi Dispatch Hub?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onTriggerSos(activeTrips.firstOrNull())
-                        sosConfirmOpen = false
-                    },
-                    modifier = Modifier.testTag("confirm_sos_button"),
-                ) {
-                    Text(strings.btnConfirm, color = colors.sos)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { sosConfirmOpen = false }) { Text(strings.btnCancel) }
             },
         )
     }
@@ -468,8 +429,9 @@ private fun DriverShipmentCard(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
+    // Title is just the shipment code, NO MONEY / RUPEE!
     VahanGroupedCard(
-        title = "${shipment.code} • ₹${shipment.allowanceAmount}",
+        title = shipment.code,
         trailing = { VahanStatusChip(status = shipment.status) },
     ) {
         KeralaRouteCorridor(
@@ -481,65 +443,75 @@ private fun DriverShipmentCard(
             distanceKm = shipment.totalDistanceKm,
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            VahanMetricTile(
-                label = strings.cargoTitle,
-                value = "${shipment.weightTons} T",
-                modifier = Modifier.weight(1f),
-            )
-            VahanMetricTile(
-                label = strings.receiverName,
-                value = shipment.receiverName,
-                modifier = Modifier.weight(1.4f),
-            )
-        }
+        // Cargo info: clean single line without truncated tiles
+        Text(
+            text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Spacer(Modifier.height(2.dp))
+
+        // Receiver info
+        Text(
+            text = "${shipment.receiverName} · ${shipment.receiverPhone}",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
 
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = shipment.cargoTitle,
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.text,
-        )
-        if (shipment.notes.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = shipment.notes,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary,
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
 
         when (shipment.status) {
             "assigned" -> {
-                VahanButton(
-                    text = strings.btnAccept,
-                    icon = Icons.Filled.Check,
-                    onClick = onAccept,
-                    tag = "accept_trip_${shipment.id}",
-                )
-                Spacer(Modifier.height(10.dp))
-                VahanButton(
-                    text = strings.btnDecline,
-                    style = VahanButtonStyle.OUTLINE,
-                    icon = Icons.Filled.Close,
-                    onClick = onDeclineClick,
-                    tag = "decline_trip_${shipment.id}",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1.5f)) {
+                        VahanButton(
+                            text = strings.btnAccept,
+                            icon = Icons.Filled.Check,
+                            onClick = onAccept,
+                            tag = "accept_trip_${shipment.id}",
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        VahanButton(
+                            text = strings.btnDecline,
+                            style = VahanButtonStyle.OUTLINE,
+                            icon = Icons.Filled.Close,
+                            onClick = onDeclineClick,
+                            tag = "decline_trip_${shipment.id}",
+                        )
+                    }
+                }
             }
             "accepted" -> {
-                VahanButton(
-                    text = strings.btnLoading,
-                    icon = Icons.Filled.Inventory2,
-                    onClick = onMarkLoading,
-                    tag = "mark_loading_${shipment.id}",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        VahanButton(
+                            text = strings.btnLoading,
+                            icon = Icons.Filled.Inventory2,
+                            onClick = onMarkLoading,
+                            tag = "mark_loading_${shipment.id}",
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        VahanButton(
+                            text = strings.btnStartTrip,
+                            style = VahanButtonStyle.SECONDARY,
+                            icon = Icons.Filled.Navigation,
+                            onClick = onStartTripClick,
+                            tag = "start_trip_${shipment.id}",
+                        )
+                    }
+                }
             }
             "loading" -> {
                 VahanButton(
@@ -550,20 +522,28 @@ private fun DriverShipmentCard(
                 )
             }
             "transit" -> {
-                VahanButton(
-                    text = strings.btnReached,
-                    icon = Icons.Filled.LocalShipping,
-                    onClick = onMarkArriving,
-                    tag = "mark_arriving_${shipment.id}",
-                )
-                Spacer(Modifier.height(10.dp))
-                VahanButton(
-                    text = strings.btnEnterOtp,
-                    style = VahanButtonStyle.SECONDARY,
-                    icon = Icons.Filled.Pin,
-                    onClick = onOpenPod,
-                    tag = "open_pod_${shipment.id}",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        VahanButton(
+                            text = strings.btnReached,
+                            icon = Icons.Filled.LocalShipping,
+                            onClick = onMarkArriving,
+                            tag = "mark_arriving_${shipment.id}",
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        VahanButton(
+                            text = strings.btnEnterOtp,
+                            style = VahanButtonStyle.SECONDARY,
+                            icon = Icons.Filled.Pin,
+                            onClick = onOpenPod,
+                            tag = "open_pod_${shipment.id}",
+                        )
+                    }
+                }
             }
             "arriving" -> {
                 VahanButton(
@@ -576,7 +556,7 @@ private fun DriverShipmentCard(
         }
 
         if (shipment.status in listOf("accepted", "loading", "transit", "arriving")) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             VahanButton(
                 text = "${strings.btnCallReceiver} (${shipment.receiverPhone})",
                 style = VahanButtonStyle.OUTLINE,
@@ -587,123 +567,10 @@ private fun DriverShipmentCard(
         }
 
         if (events.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = colors.divider)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = strings.timelineHeader,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.textSecondary,
-            )
             Spacer(Modifier.height(8.dp))
-            VahanTimeline(events = events.takeLast(4))
-        }
-    }
-}
-
-@Composable
-fun DriverEarningsScreen(
-    driver: UserEntity,
-    shipments: List<ShipmentEntity>,
-) {
-    val colors = LocalVahanColors.current
-    val strings = LocalAppStrings.current
-
-    val driverTrips = remember(shipments, driver.id) {
-        shipments.filter { it.driverId == driver.id && it.status != "cancelled" && it.status != "declined" }
-    }
-    val totalBata = driverTrips.sumOf { it.allowanceAmount } + 28_500
-    val pendingBata = driverTrips.filter { !it.isPaid }.sumOf { it.allowanceAmount }
-    val totalKm = driverTrips.sumOf { it.totalDistanceKm } + 3_420
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bg),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                VahanGroupedCard {
-                    Text(
-                        text = strings.totalMonthlyBata,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "₹ %,d".format(totalBata),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = colors.brand,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        VahanMetricTile(
-                            label = strings.metricTrips,
-                            value = "${driver.totalTripsCompleted}",
-                            modifier = Modifier.weight(1f),
-                        )
-                        VahanMetricTile(
-                            label = strings.metricHighwayKm,
-                            value = "%,d".format(totalKm),
-                            modifier = Modifier.weight(1f),
-                        )
-                        VahanMetricTile(
-                            label = strings.metricPending,
-                            value = "₹%,d".format(pendingBata),
-                            accentColor = colors.statusWaiting,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            item {
-                VahanGroupedCard(title = strings.tripAllowanceHistory) {
-                    if (driverTrips.isEmpty()) {
-                        Text(strings.noHistory, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                    } else {
-                        driverTrips.forEachIndexed { idx, trip ->
-                            if (idx > 0) HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(trip.code, style = MaterialTheme.typography.titleMedium, color = colors.text)
-                                    Text(
-                                        "${trip.originCode} → ${trip.destCode} • ${trip.totalDistanceKm} km",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary,
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "₹ ${trip.allowanceAmount}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.text,
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    VahanStatusChip(
-                                        status = if (trip.isPaid) "paid" else "waiting",
-                                        label = if (trip.isPaid) strings.statusPaid else strings.statusPendingPayout,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            VahanTimeline(events = events.takeLast(3))
         }
     }
 }
@@ -728,11 +595,11 @@ fun DriverProfileScreen(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 600.dp)
+                .widthIn(max = 520.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VahanGroupedCard(
                 title = strings.driverProfileTitle,
@@ -741,36 +608,39 @@ fun DriverProfileScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(strings.fullNameLabel) },
+                    label = { Text(strings.fullNameLabel, style = MaterialTheme.typography.bodySmall) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().testTag("driver_profile_name"),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = vehiclePlate,
                     onValueChange = { vehiclePlate = it.uppercase() },
-                    label = { Text(strings.vehiclePlateLabel) },
+                    label = { Text(strings.vehiclePlateLabel, style = MaterialTheme.typography.bodySmall) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().testTag("driver_profile_plate"),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = license,
                     onValueChange = { license = it.uppercase() },
-                    label = { Text(strings.licenseLabel) },
+                    label = { Text(strings.licenseLabel, style = MaterialTheme.typography.bodySmall) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().testTag("driver_profile_license"),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "${strings.phoneLabel}: +91 ${driver.phone}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 VahanButton(
                     text = strings.btnSaveProfile,
                     icon = Icons.Filled.Save,

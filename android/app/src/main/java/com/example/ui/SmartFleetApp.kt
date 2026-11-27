@@ -55,7 +55,6 @@ import com.example.ui.screens.AdminDriversScreen
 import com.example.ui.screens.AdminProfileScreen
 import com.example.ui.screens.AdminShipmentDetailScreen
 import com.example.ui.screens.AdminShipmentsScreen
-import com.example.ui.screens.DriverEarningsScreen
 import com.example.ui.screens.DriverProfileScreen
 import com.example.ui.screens.DriverTripsScreen
 import com.example.ui.screens.LoginScreen
@@ -283,8 +282,7 @@ private fun DriverShell(
     var selectedTab by remember { mutableIntStateOf(0) }
 
     val tabs = listOf(
-        NavTabItem(strings.tabTrip, Icons.Filled.Navigation, "nav_driver_trip"),
-        NavTabItem(strings.tabEarnings, Icons.Filled.AccountBalanceWallet, "nav_driver_earnings"),
+        NavTabItem(strings.tabTrip, Icons.Filled.LocalShipping, "nav_driver_trip"),
         NavTabItem(strings.tabProfile, Icons.Filled.Person, "nav_driver_profile"),
     )
 
@@ -376,7 +374,6 @@ private fun DriverShell(
                             onOpenPod = onOpenPod,
                             onTriggerSos = onTriggerSos,
                         )
-                        1 -> DriverEarningsScreen(driver = driver, shipments = state.shipments)
                         else -> DriverProfileScreen(driver = driver, onSave = onSaveProfile)
                     }
                 }

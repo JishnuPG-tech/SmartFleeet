@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
@@ -38,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.AppPreferences
@@ -97,7 +96,7 @@ fun SettingsScreen(
                 title = {
                     Text(
                         strings.tabSettings,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                 },
@@ -106,6 +105,7 @@ fun SettingsScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 },
@@ -124,11 +124,11 @@ fun SettingsScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 600.dp)
+                    .widthIn(max = 520.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Profile Avatar Card
                 if (user != null) {
@@ -139,40 +139,39 @@ fun SettingsScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(colors.brandLight),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = user.name.firstOrNull()?.uppercase() ?: "U",
-                                    style = MaterialTheme.typography.headlineMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = colors.brand,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = user.name,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(1.dp))
                                 Text(
                                     text = if (user.role == "driver") {
-                                        "${user.vehiclePlate} • Driver"
+                                        "${user.vehiclePlate} · Driver"
                                     } else {
-                                        "${user.company ?: "SmartFleet"} • Dispatch Hub"
+                                        "Owner · Kerala Fleet"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
-                                    fontWeight = FontWeight.Medium,
                                 )
                             }
                             VahanStatusChip(
-                                status = if (user.status == "active") "completed" else "waiting",
+                                status = if (user.status == "active") "delivered" else "waiting",
                                 label = if (user.role == "admin") "Fleet Admin" else "Active",
                             )
                         }
@@ -187,19 +186,18 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 strings.phoneLabel,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
-                                fontWeight = FontWeight.Medium,
                             )
                             Text(
                                 user.phone,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = colors.text,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
                         if (user.role == "driver") {
-                            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,33 +205,27 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     strings.licenseLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
-                                    fontWeight = FontWeight.Medium,
                                 )
                                 Text(
-                                    user.licenseNumber ?: "KL-07-2021-0089",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    user.licenseNumber,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
                         } else {
-                            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     strings.hubLocationLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
-                                    fontWeight = FontWeight.Medium,
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    user.hub ?: "Kochi Central Hub",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    user.hub,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -244,86 +236,94 @@ fun SettingsScreen(
 
                 // Preferences Card
                 VahanGroupedCard(title = strings.preferencesHeader) {
-                    // Language selector
+                    // Language
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Language, contentDescription = null, tint = colors.brand, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(strings.langToggle, style = MaterialTheme.typography.titleSmall, color = colors.text, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppLanguage.entries.forEach { lang ->
-                            FilterChip(
-                                selected = preferences.language == lang,
-                                onClick = { onLanguageChange(lang) },
-                                label = {
-                                    Text(
-                                        lang.displayLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                },
-                                modifier = Modifier.testTag("settings_lang_${lang.code}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.brand,
-                                    selectedLabelColor = colors.onBrand,
-                                ),
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 12.dp))
-
-                    // Theme appearance
-                    Text(strings.appearance, style = MaterialTheme.typography.titleSmall, color = colors.text, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            ThemeMode.LIGHT to strings.themeLight,
-                            ThemeMode.DARK to strings.themeDark,
-                            ThemeMode.SYSTEM to strings.themeSystem,
-                        ).forEach { (mode, label) ->
-                            FilterChip(
-                                selected = preferences.themeMode == mode,
-                                onClick = { onThemeChange(mode) },
-                                label = {
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                },
-                                modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.brand,
-                                    selectedLabelColor = colors.onBrand,
-                                ),
-                            )
+                        Text(
+                            strings.langToggle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AppLanguage.entries.forEach { lang ->
+                                FilterChip(
+                                    selected = preferences.language == lang,
+                                    onClick = { onLanguageChange(lang) },
+                                    label = {
+                                        Text(
+                                            lang.displayLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("settings_lang_${lang.code}"),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.brand,
+                                        selectedLabelColor = colors.onBrand,
+                                    ),
+                                )
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
 
-                    // Large Text toggle
+                    // Theme Appearance
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.FormatSize, contentDescription = null, tint = colors.brand, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(strings.largeTextToggle, style = MaterialTheme.typography.bodyMedium, color = colors.text, fontWeight = FontWeight.Bold)
+                        Text(
+                            strings.appearance,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(
+                                ThemeMode.LIGHT to strings.themeLight,
+                                ThemeMode.DARK to strings.themeDark,
+                                ThemeMode.SYSTEM to strings.themeSystem,
+                            ).forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = preferences.themeMode == mode,
+                                    onClick = { onThemeChange(mode) },
+                                    label = {
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.brand,
+                                        selectedLabelColor = colors.onBrand,
+                                    ),
+                                )
+                            }
                         }
+                    }
+
+                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
+
+                    // Large Text switch
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            strings.largeTextToggle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text,
+                            fontWeight = FontWeight.Medium,
+                        )
                         Switch(
                             checked = preferences.largeText,
                             onCheckedChange = onLargeTextChange,
@@ -331,22 +331,20 @@ fun SettingsScreen(
                         )
                     }
 
-                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 6.dp))
 
-                    // Offline toggle
+                    // Offline Cache switch
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.WifiOff, contentDescription = null, tint = colors.brand, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(strings.offlineToggle, style = MaterialTheme.typography.bodyMedium, color = colors.text, fontWeight = FontWeight.Bold)
-                        }
+                        Text(
+                            strings.offlineToggle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text,
+                            fontWeight = FontWeight.Medium,
+                        )
                         Switch(
                             checked = preferences.offlineMode,
                             onCheckedChange = onOfflineModeChange,
@@ -355,78 +353,63 @@ fun SettingsScreen(
                     }
                 }
 
-                // Backend Sync Status Card
+                // Backend & Sync Status Card
                 VahanGroupedCard(
                     title = strings.backendSyncHeader,
                     trailing = {
                         val (chipStatus, label) = when {
                             preferences.offlineMode -> "waiting" to "Offline"
-                            backendMode == SyncBackendMode.NEXTJS_API -> "active" to "Next.js API"
+                            backendMode == SyncBackendMode.NEXTJS_API -> "active" to "API Sync"
                             backendMode == SyncBackendMode.SUPABASE_DIRECT -> "active" to "Supabase"
                             else -> "waiting" to "Local Cache"
                         }
                         VahanStatusChip(status = chipStatus, label = label)
                     },
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (backendMode == SyncBackendMode.OFFLINE_LOCAL || preferences.offlineMode) {
-                                Icons.Filled.CloudOff
-                            } else {
-                                Icons.Filled.CloudDone
-                            },
-                            contentDescription = null,
-                            tint = colors.brand,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = when (backendMode) {
-                                SyncBackendMode.NEXTJS_API -> "Connected to Next.js API & Supabase."
-                                SyncBackendMode.SUPABASE_DIRECT -> "Connected directly to Supabase cloud."
-                                SyncBackendMode.OFFLINE_LOCAL -> "Room SQLite Cache • Cloud Sync Ready."
-                            },
+                            text = if (preferences.offlineMode) "Offline Cache Active" else "Room DB · Ready",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
-                            fontWeight = FontWeight.Medium,
+                        )
+                        VahanButton(
+                            text = if (isSyncing) "Syncing…" else strings.btnSyncNow,
+                            style = VahanButtonStyle.SECONDARY,
+                            icon = Icons.Filled.Sync,
+                            enabled = !isSyncing,
+                            onClick = onSyncNow,
+                            modifier = Modifier.width(130.dp),
+                            tag = "settings_sync_now_button",
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    VahanButton(
-                        text = if (isSyncing) "Syncing..." else strings.btnSyncNow,
-                        style = VahanButtonStyle.SECONDARY,
-                        icon = Icons.Filled.Sync,
-                        enabled = !isSyncing,
-                        onClick = onSyncNow,
-                        tag = "settings_sync_now_button",
-                    )
                 }
 
-                // App Version & Enterprise Info
+                // App Version
                 VahanGroupedCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Info, contentDescription = null, tint = colors.brand, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                strings.versionLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
                         Text(
-                            strings.appVersionValue,
+                            strings.versionLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Text(
+                            "v2.6.1 Enterprise",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.text,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                 }
+
+                Spacer(Modifier.height(4.dp))
 
                 // Sign Out Button
                 VahanButton(
@@ -454,7 +437,6 @@ fun SettingsScreen(
                 Text(
                     strings.confirmSignOutDesc,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
                 )
             },
             confirmButton = {

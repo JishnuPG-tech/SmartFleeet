@@ -206,27 +206,17 @@ fun AdminDispatchScreen(
                     modifier = Modifier.fillMaxWidth().testTag("dispatch_cargo_input"),
                 )
 
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = weight,
-                        onValueChange = { weight = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(strings.cargoWeight) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).testTag("dispatch_weight_input"),
-                    )
-                    OutlinedTextField(
-                        value = allowance,
-                        onValueChange = { allowance = it.filter(Char::isDigit).take(5) },
-                        label = { Text(strings.allowanceLabel) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).testTag("dispatch_allowance_input"),
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text(strings.cargoWeight, style = MaterialTheme.typography.bodySmall) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("dispatch_weight_input"),
+                )
 
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
@@ -304,7 +294,7 @@ fun AdminDispatchScreen(
                     onClick = {
                         val driver = selectedDriver
                         val parsedWeight = weight.toDoubleOrNull() ?: 0.0
-                        val parsedAllowance = allowance.toIntOrNull() ?: 1500
+                        val parsedAllowance = 0
                         if (cargo.isBlank() || receiverName.isBlank() || receiverPhone.length < 10 || driver == null || parsedWeight <= 0) {
                             errorMsg = strings.requiredFieldsError
                         } else {

@@ -55,17 +55,17 @@ fun VahanGroupedCard(
     val colors = LocalVahanColors.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = colors.surfaceElevated,
         border = BorderStroke(1.dp, colors.divider),
         shadowElevation = 0.dp,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             if (title != null || trailing != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -107,7 +107,7 @@ fun VahanButton(
     val colors = LocalVahanColors.current
     val finalModifier = modifier
         .fillMaxWidth()
-        .heightIn(min = 56.dp)
+        .heightIn(min = 44.dp)
         .let { if (tag != null) it.testTag(tag) else it }
 
     if (style == VahanButtonStyle.OUTLINE) {
@@ -115,17 +115,17 @@ fun VahanButton(
             onClick = onClick,
             enabled = enabled,
             modifier = finalModifier,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.5.dp, colors.divider),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, colors.divider),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = colors.text,
                 containerColor = colors.surface,
             ),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
             }
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         }
@@ -140,16 +140,16 @@ fun VahanButton(
             onClick = onClick,
             enabled = enabled,
             modifier = finalModifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,
                 contentColor = contentColor,
             ),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
             }
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         }
@@ -164,10 +164,10 @@ fun VahanStatusChip(
 ) {
     val colors = LocalVahanColors.current
     val (bg, fg, display) = when (status.lowercase()) {
-        "assigned", "waiting", "pending" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: "Assigned")
+        "assigned", "waiting", "pending" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: "Waiting")
         "accepted", "loading" -> Triple(colors.brandLight, colors.brand, label ?: status.replaceFirstChar { it.uppercase() })
-        "transit", "running", "arriving", "on_trip" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: if (status == "transit") "In Transit" else status.replace("_", " ").replaceFirstChar { it.uppercase() })
-        "delivered", "available", "paid", "active" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: status.replaceFirstChar { it.uppercase() })
+        "transit", "running", "arriving", "on_trip" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: if (status == "transit") "On trip" else status.replace("_", " ").replaceFirstChar { it.uppercase() })
+        "delivered", "available", "paid", "active", "done" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: if (status == "done") "Done" else status.replaceFirstChar { it.uppercase() })
         "declined", "cancelled", "blocked", "critical", "problem" -> Triple(colors.destructiveSoft, colors.destructive, label ?: status.replaceFirstChar { it.uppercase() })
         else -> Triple(colors.surfaceHighlight, colors.textSecondary, label ?: status)
     }
@@ -176,20 +176,21 @@ fun VahanStatusChip(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(fg),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = display,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = fg,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
     }
@@ -243,9 +244,9 @@ fun KeralaRouteCorridor(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(colors.surfaceHighlight)
-            .padding(14.dp),
+            .padding(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -255,7 +256,7 @@ fun KeralaRouteCorridor(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = originCode,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = colors.brand,
                 )
                 Text(
@@ -287,7 +288,7 @@ fun KeralaRouteCorridor(
             ) {
                 Text(
                     text = destCode,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = colors.text,
                 )
                 Text(

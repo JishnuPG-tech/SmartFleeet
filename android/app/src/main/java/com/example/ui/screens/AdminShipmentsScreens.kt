@@ -356,7 +356,7 @@ fun AdminShipmentDetailScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(shipment.cargoTitle, style = MaterialTheme.typography.titleMedium, color = colors.text)
                     Text(
-                        "${shipment.weightTons} T • Driver: ${shipment.driverName ?: "None"} (${shipment.truckPlate ?: "N/A"}) • Bata ₹${shipment.allowanceAmount}",
+                        "${shipment.weightTons} T • Driver: ${shipment.driverName ?: "None"} (${shipment.truckPlate ?: "N/A"})",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary,
                     )
