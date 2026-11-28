@@ -38,7 +38,7 @@ object SmartFleetNotificationManager {
         ensureChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("New Load Assigned · $shipmentCode")
             .setContentText("$originCity → $destCity · Tap to view and accept")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -57,7 +57,7 @@ object SmartFleetNotificationManager {
         ensureChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("$driverName · $shipmentCode")
             .setContentText(actionText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

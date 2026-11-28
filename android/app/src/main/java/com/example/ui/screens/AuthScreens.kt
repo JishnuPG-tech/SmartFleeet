@@ -102,7 +102,7 @@ fun SplashScreen(
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.mipmap.ic_launcher),
+            painter = painterResource(R.drawable.ic_smartfleet_logo),
             contentDescription = "SmartFleet",
             modifier = Modifier
                 .size(88.dp)
@@ -341,7 +341,7 @@ fun LoginScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
-                        painter = painterResource(R.mipmap.ic_launcher),
+                        painter = painterResource(R.drawable.ic_smartfleet_logo),
                         contentDescription = "SmartFleet",
                         modifier = Modifier
                             .size(34.dp)
@@ -615,7 +615,7 @@ fun RegisterDriverScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
+                    painter = painterResource(R.drawable.ic_smartfleet_logo),
                     contentDescription = "SmartFleet",
                     modifier = Modifier
                         .size(34.dp)

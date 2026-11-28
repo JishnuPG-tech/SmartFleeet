@@ -148,11 +148,15 @@ fun SmartFleetMapView(
             ) {
                 AndroidView(
                     factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            webViewClient = WebViewClient()
-                            loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null)
+                        try {
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                webViewClient = WebViewClient()
+                                loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null)
+                            }
+                        } catch (e: Throwable) {
+                            android.view.View(ctx)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(180.dp),
