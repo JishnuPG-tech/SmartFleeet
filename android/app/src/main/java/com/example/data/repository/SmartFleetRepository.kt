@@ -464,6 +464,68 @@ class SmartFleetRepository(
         dao.resolveAlert(alertId)
     }
 
+    suspend fun pullRemoteShipments() = withContext(Dispatchers.IO) {
+        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext
+        runCatching {
+            val key = BuildConfig.SUPABASE_ANON_KEY
+            val response = supabaseApi.fetchShipments(key, "Bearer $key")
+            if (response.isSuccessful) {
+                val list = response.body().orEmpty()
+                for (remote in list) {
+                    val existing = dao.getShipmentById(remote.id)
+                    if (existing != null) {
+                        if (!existing.syncPending) {
+                            dao.updateShipment(
+                                existing.copy(
+                                    status = remote.status,
+                                    driverId = remote.assignedDriverId ?: existing.driverId,
+                                    driverName = remote.assignedDriverName ?: existing.driverName,
+                                    truckPlate = remote.assignedVehicleReg ?: existing.truckPlate,
+                                    cargoTitle = remote.goodsType.ifBlank { existing.cargoTitle },
+                                    weightTons = if (remote.weightTons > 0.0) remote.weightTons else existing.weightTons,
+                                    totalDistanceKm = if (remote.distanceKm > 0.0) remote.distanceKm.toInt() else existing.totalDistanceKm,
+                                    updatedAt = System.currentTimeMillis(),
+                                )
+                            )
+                        }
+                    } else {
+                        val originHub = KeralaHubs.findByName(remote.origin)
+                        val destHub = KeralaHubs.findByName(remote.destination)
+                        dao.upsertShipment(
+                            ShipmentEntity(
+                                id = remote.id,
+                                code = remote.id.takeLast(4).let { if (it.startsWith("-")) it.substring(1) else it },
+                                originCity = originHub.name,
+                                originCode = originHub.code,
+                                originLat = originHub.lat,
+                                originLng = originHub.lng,
+                                destCity = destHub.name,
+                                destCode = destHub.code,
+                                destLat = destHub.lat,
+                                destLng = destHub.lng,
+                                cargoTitle = remote.goodsType,
+                                weightTons = if (remote.weightTons > 0.0) remote.weightTons else 15.0,
+                                receiverName = "Hub Manager",
+                                receiverPhone = "9876543210",
+                                notes = "Express Freight Route",
+                                driverId = remote.assignedDriverId,
+                                driverName = remote.assignedDriverName,
+                                truckPlate = remote.assignedVehicleReg,
+                                status = remote.status,
+                                progress = if (remote.status == "delivered") 1.0f else if (remote.status == "transit") 0.5f else 0.0f,
+                                totalDistanceKm = if (remote.distanceKm > 0.0) remote.distanceKm.toInt() else 350,
+                                allowanceAmount = 2400,
+                                isPaid = false,
+                                otp = "4422",
+                                syncPending = false,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun syncPendingRecords(offlineForced: Boolean): SyncSummary = withContext(Dispatchers.IO) {
         if (offlineForced || backendMode == SyncBackendMode.OFFLINE_LOCAL) {
             return@withContext SyncSummary(
@@ -504,6 +566,7 @@ class SmartFleetRepository(
             synced += syncedIds.size
         }
 
+        pullRemoteShipments()
         val label = "Supabase Live"
         SyncSummary(
             mode = backendMode,

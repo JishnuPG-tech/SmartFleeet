@@ -159,7 +159,7 @@ object RemoteClientFactory {
     fun createSupabaseApi(): SupabaseRestApi? {
         val raw = BuildConfig.SUPABASE_URL.trim()
         if (!raw.startsWith("https://") || raw.contains("your-project.supabase.co")) return null
-        val baseUrl = if (raw.endsWith("/")) raw else "/"
+        val baseUrl = if (raw.endsWith("/")) raw else "${raw}/"
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(okHttp)
