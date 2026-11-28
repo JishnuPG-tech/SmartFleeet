@@ -108,10 +108,10 @@ interface SmartFleetDao {
     @Query("UPDATE operational_alerts SET isResolved = 1 WHERE id = :alertId")
     suspend fun resolveAlert(alertId: String)
 
-    @Query("DELETE FROM users WHERE email != 'jishnupg2005@gmail.com' AND name != 'Jishnu'")
+    @Query("DELETE FROM users WHERE email != 'jishnupg2005@gmail.com' AND name != 'Jishnu' AND phone NOT IN ('8590731979', '9876543210')")
     suspend fun deleteLegacyDemoUsers()
 
-    @Query("DELETE FROM shipments WHERE driverName IN ('Rahul Nair', 'Anand Kumar') OR id LIKE 'TRIP-%'")
+    @Query("DELETE FROM shipments WHERE driverName IN ('Rahul Nair', 'Anand Kumar') OR id IN ('SHP-2026-003', 'SHP-2026-002') OR code IN ('002', '003') OR id LIKE 'TRIP-%'")
     suspend fun deleteLegacyDemoShipments()
 
     // Dynamic Hubs & Locations

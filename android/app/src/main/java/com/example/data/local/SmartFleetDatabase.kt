@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         AlertEntity::class,
         HubEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class SmartFleetDatabase : RoomDatabase() {
@@ -82,7 +82,7 @@ object SmartFleetSeedData {
                     id = "b0000000-0000-0000-0000-000000000001",
                     role = "driver",
                     name = "Jishnu",
-                    phone = "9876543210",
+                    phone = "8590731979",
                     email = "jishnu.driver@smartfleet.io",
                     pinHash = "Jishnu2005",
                     vehiclePlate = "KL-07-CD-5678",

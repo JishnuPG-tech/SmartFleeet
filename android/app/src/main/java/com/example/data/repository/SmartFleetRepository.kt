@@ -563,7 +563,10 @@ class SmartFleetRepository(
             val key = BuildConfig.SUPABASE_ANON_KEY
             val response = supabaseApi.fetchShipments(key, "Bearer $key")
             if (response.isSuccessful) {
-                val list = response.body().orEmpty()
+                val list = response.body().orEmpty().filter {
+                    val dName = it.assignedDriverName ?: ""
+                    dName !in listOf("Rahul Nair", "Anand Kumar") && it.id !in listOf("SHP-2026-003", "SHP-2026-002")
+                }
                 for (remote in list) {
                     val existing = dao.getShipmentById(remote.id)
                     if (existing != null) {

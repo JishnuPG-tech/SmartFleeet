@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
-  "releaseNotes": "Check for Updates option in Settings, removed offline mode and large text, improved OTA stability.",
+  "versionCode": 8,
+  "versionName": "1.0.7",
+  "releaseNotes": "Real OpenStreetMap integration with start and end markers, purged all fake demo data, verified Driver Jishnu, and hardened enterprise encryption.",
   "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/latest/download/smartfleet-vahan-release.apk"
 }
