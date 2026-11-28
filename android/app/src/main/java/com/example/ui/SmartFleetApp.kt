@@ -1,5 +1,12 @@
 package com.example.ui
 
+import com.example.ota.OtaUpdateManager
+import com.example.ota.OtaUpdateDialog
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -118,6 +125,38 @@ fun SmartFleetApp(
         if (showSplash || !state.isInitialized) {
             SplashScreen(onFinished = { showSplash = false })
             return@SmartFleetTheme
+        }
+
+        
+        val context = LocalContext.current
+        val coroutineScope = rememberCoroutineScope()
+        val otaUpdate by OtaUpdateManager.updateInfo.collectAsStateWithLifecycle()
+        val otaProgress by OtaUpdateManager.downloadProgress.collectAsStateWithLifecycle()
+        val otaFile by OtaUpdateManager.downloadedFile.collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            delay(2000L)
+            OtaUpdateManager.checkForUpdates(context)
+        }
+
+        otaUpdate?.let { update ->
+            OtaUpdateDialog(
+                updateInfo = update,
+                downloadProgress = otaProgress,
+                downloadedFile = otaFile,
+                onDownloadAndInstall = {
+                    coroutineScope.launch {
+                        OtaUpdateManager.downloadUpdate(
+                            context = context,
+                            info = update,
+                            onSuccess = { file -> OtaUpdateManager.promptInstall(context, file) },
+                            onError = { err -> viewModel.emitMessage(err) },
+                        )
+                    }
+                },
+                onInstallNow = { file -> OtaUpdateManager.promptInstall(context, file) },
+                onDismiss = { OtaUpdateManager.dismissUpdate() },
+            )
         }
 
         val currentUser = state.currentUser

@@ -198,13 +198,13 @@ fun AdminShipmentsScreen(
                 }
             } else {
                 items(filteredShipments, key = { it.id }) { shipment ->
-                    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: "Unassigned Driver"
+                    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: strings.unassignedDriver
                     VahanGroupedCard(
                         title = displayDriver,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "#${shipment.code}",
+                                    shipment.code,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary,
                                     fontWeight = FontWeight.Bold,
@@ -267,7 +267,7 @@ fun AdminShipmentDetailScreen(
 
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
-    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: "Unassigned Driver"
+    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: strings.unassignedDriver
 
     var showReassignDialog by remember { mutableStateOf(false) }
     var showOverrideDialog by remember { mutableStateOf(false) }
@@ -286,7 +286,7 @@ fun AdminShipmentDetailScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Trip #${shipment.code}",
+                            text = "${strings.tripPrefix} ${shipment.code}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             fontWeight = FontWeight.Medium,
@@ -328,7 +328,7 @@ fun AdminShipmentDetailScreen(
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "#${shipment.code}",
+                                text = shipment.code,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 fontWeight = FontWeight.Bold,
@@ -357,7 +357,7 @@ fun AdminShipmentDetailScreen(
                     ) {
                         Column(modifier = Modifier.weight(1.3f)) {
                             Text(
-                                text = "CARGO & WEIGHT",
+                                text = strings.cargoAndWeight,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = colors.textSecondary,
                                 fontWeight = FontWeight.SemiBold,
@@ -375,7 +375,7 @@ fun AdminShipmentDetailScreen(
                             horizontalAlignment = Alignment.End,
                         ) {
                             Text(
-                                text = "VEHICLE NUMBER",
+                                text = strings.vehicleNumber,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = colors.textSecondary,
                                 fontWeight = FontWeight.SemiBold,

@@ -441,14 +441,14 @@ fun AdminDriversScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "VEHICLE NUMBER",
+                                    text = strings.vehicleNumber,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     color = colors.textSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = driver.vehiclePlate.ifBlank { "Not Assigned" },
+                                    text = driver.vehiclePlate.ifBlank { strings.notAssigned },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
@@ -457,14 +457,14 @@ fun AdminDriversScreen(
                             }
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "COMPLETED TRIPS",
+                                    text = strings.completedTrips,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     color = colors.textSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "${driver.totalTripsCompleted} Trips",
+                                    text = "${driver.totalTripsCompleted} ${strings.tripsCountSuffix}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.brand,
                                     fontWeight = FontWeight.Bold,
@@ -474,14 +474,14 @@ fun AdminDriversScreen(
                         Spacer(Modifier.height(6.dp))
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "DRIVING LICENSE NUMBER",
+                                text = strings.drivingLicenseNumber,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = colors.textSecondary,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = driver.licenseNumber.ifBlank { "Submitted for Verification" },
+                                text = driver.licenseNumber.ifBlank { strings.submittedForVerification },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.text,
                                 fontWeight = FontWeight.Bold,

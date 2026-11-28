@@ -440,14 +440,14 @@ fun LoginScreen(
             // Main Login Card
             VahanGroupedCard {
                 Text(
-                    text = if (selectedRole == "driver") "Driver Sign In" else "Fleet Admin Sign In",
+                    text = if (selectedRole == "driver") strings.driverSignInTitle else strings.adminSignInTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.text,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (selectedRole == "driver") "Enter your registered phone and password" else "Enter admin email and password",
+                    text = if (selectedRole == "driver") strings.driverSignInSubtitle else strings.adminSignInSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -478,7 +478,7 @@ fun LoginScreen(
                             email = it.trim()
                             errorMsg = null
                         },
-                        label = { Text("Email Address", style = MaterialTheme.typography.bodySmall) },
+                        label = { Text(strings.emailLabel, style = MaterialTheme.typography.bodySmall) },
                         placeholder = { Text("admin@example.com", style = MaterialTheme.typography.bodySmall) },
                         leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -499,7 +499,7 @@ fun LoginScreen(
                         password = it
                         errorMsg = null
                     },
-                    label = { Text("Password", style = MaterialTheme.typography.bodySmall) },
+                    label = { Text(strings.passwordLabel, style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
@@ -705,7 +705,7 @@ fun RegisterDriverScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it; errorMsg = null },
-                    label = { Text("Password", style = MaterialTheme.typography.bodySmall) },
+                    label = { Text(strings.passwordLabel, style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {

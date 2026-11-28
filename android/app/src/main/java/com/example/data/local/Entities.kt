@@ -19,23 +19,36 @@ data class KeralaHub(
 object KeralaHubs {
     val all: List<KeralaHub> = listOf(
         KeralaHub("Kochi", "COK", 9.9312, 76.2673),
-        KeralaHub("Kozhikode", "CCJ", 11.2588, 75.7804),
+        KeralaHub("Kozhikode", "KKD", 11.2588, 75.7804),
         KeralaHub("Thrissur", "TCR", 10.5276, 76.2144),
-        KeralaHub("Kannur", "CNN", 11.8745, 75.3704),
-        KeralaHub("Kollam", "QLN", 8.8932, 76.6141),
-        KeralaHub("Alappuzha", "ALL", 9.4981, 76.3388),
+        KeralaHub("Kannur", "KNR", 11.8745, 75.3704),
+        KeralaHub("Kollam", "KLM", 8.8932, 76.6141),
+        KeralaHub("Alappuzha", "ALP", 9.4981, 76.3388),
         KeralaHub("Kottayam", "KTM", 9.5916, 76.5222),
-        KeralaHub("Thiruvananthapuram", "TRV", 8.5241, 76.9366),
-        KeralaHub("Palakkad", "PGT", 10.7867, 76.6548),
-        KeralaHub("Kasaragod", "KGQ", 12.4996, 74.9869),
+        KeralaHub("Thiruvananthapuram", "TVM", 8.5241, 76.9366),
+        KeralaHub("Palakkad", "PKD", 10.7867, 76.6548),
+        KeralaHub("Kasaragod", "KGD", 12.4996, 74.9869),
         KeralaHub("Malappuram", "MLP", 11.0510, 76.0711),
         KeralaHub("Wayanad", "WYD", 11.6854, 76.1320),
         KeralaHub("Idukki", "IDK", 9.8494, 76.9805),
         KeralaHub("Pathanamthitta", "PTA", 9.2648, 76.7870),
     )
 
-    fun findByName(name: String): KeralaHub =
-        all.firstOrNull { name.contains(it.name, ignoreCase = true) } ?: all.first()
+    fun findByName(name: String): KeralaHub {
+        val trimmed = name.trim()
+        return all.firstOrNull { 
+            trimmed.contains(it.name, ignoreCase = true) || 
+            it.name.contains(trimmed, ignoreCase = true) ||
+            trimmed.equals(it.code, ignoreCase = true) ||
+            (it.code == "PKD" && (trimmed.contains("Palakkad", true) || trimmed.equals("PGT", true))) ||
+            (it.code == "KKD" && (trimmed.contains("Kozhikode", true) || trimmed.contains("Calicut", true) || trimmed.equals("CCJ", true) || trimmed.equals("CLT", true))) ||
+            (it.code == "TVM" && (trimmed.contains("Trivandrum", true) || trimmed.contains("Thiruvananthapuram", true) || trimmed.equals("TRV", true))) ||
+            (it.code == "KLM" && (trimmed.contains("Kollam", true) || trimmed.contains("Quilon", true) || trimmed.equals("QLN", true))) ||
+            (it.code == "ALP" && (trimmed.contains("Alappuzha", true) || trimmed.contains("Alleppey", true) || trimmed.equals("ALL", true))) ||
+            (it.code == "KNR" && (trimmed.contains("Kannur", true) || trimmed.contains("Cannanore", true) || trimmed.equals("CNN", true))) ||
+            (it.code == "KGD" && (trimmed.contains("Kasaragod", true) || trimmed.equals("KGQ", true)))
+        } ?: all.first()
+    }
 
     fun calculateRoadDistanceKm(
         lat1: Double,

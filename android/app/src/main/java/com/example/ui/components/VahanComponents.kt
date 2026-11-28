@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.i18n.LocalAppStrings
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -164,12 +166,17 @@ fun VahanStatusChip(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalVahanColors.current
+    val strings = LocalAppStrings.current
     val (bg, fg, display) = when (status.lowercase()) {
-        "assigned", "waiting", "pending" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: "Waiting")
-        "accepted", "loading" -> Triple(colors.brandLight, colors.brand, label ?: status.replaceFirstChar { it.uppercase() })
-        "transit", "running", "arriving", "on_trip" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: if (status == "transit") "On trip" else status.replace("_", " ").replaceFirstChar { it.uppercase() })
-        "delivered", "available", "paid", "active", "done" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: if (status == "done") "Done" else status.replaceFirstChar { it.uppercase() })
-        "declined", "cancelled", "blocked", "critical", "problem" -> Triple(colors.destructiveSoft, colors.destructive, label ?: status.replaceFirstChar { it.uppercase() })
+        "waiting", "pending" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: strings.waitingStrip)
+        "assigned" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: strings.filterAssigned)
+        "accepted", "loading" -> Triple(colors.brandLight, colors.brand, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "കയറ്റുന്നു" else "Loading")
+        "transit", "running", "on_trip" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: strings.statusOnTrip)
+        "arriving" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "എത്തുന്നു" else "Arriving")
+        "delivered", "paid", "done" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: strings.deliveredStrip)
+        "available", "active" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: strings.statusAvailable)
+        "declined", "cancelled" -> Triple(colors.destructiveSoft, colors.destructive, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "റദ്ദാക്കി" else "Cancelled")
+        "blocked", "critical", "problem" -> Triple(colors.destructiveSoft, colors.destructive, label ?: strings.statusBlocked)
         else -> Triple(colors.surfaceHighlight, colors.textSecondary, label ?: status)
     }
 
@@ -226,11 +233,13 @@ fun VahanMetricTile(
                         .clip(CircleShape)
                         .background(accent),
                 )
+                val isMl = label.any { it.code > 127 }
                 Text(
-                    text = label.uppercase(),
+                    text = if (isMl) label else label.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (isMl) 10.sp else 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = if (isMl) 0.sp else 0.2.sp,
                     ),
                     color = colors.textSecondary,
                     maxLines = 1,

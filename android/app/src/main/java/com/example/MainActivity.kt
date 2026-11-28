@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.ota.OtaUpdateManager
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -55,5 +57,10 @@ class MainActivity : ComponentActivity() {
         if (needed.isNotEmpty()) {
             permissionLauncher.launch(needed.toTypedArray())
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        OtaUpdateManager.onActivityResumed(this)
     }
 }

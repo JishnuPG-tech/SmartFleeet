@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ota.OtaUpdateManager
+import androidx.compose.ui.platform.LocalContext
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler

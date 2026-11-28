@@ -1,0 +1,225 @@
+package com.example.ota
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.example.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class UpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val releaseNotes: String,
+    val apkUrl: String,
+)
+
+object OtaUpdateManager {
+    private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/JishnuPG-tech/SmartFleeet/main/version.json"
+    private const val GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/JishnuPG-tech/SmartFleeet/releases/latest"
+
+    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    val updateInfo = _updateInfo.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow<Float?>(null)
+    val downloadProgress = _downloadProgress.asStateFlow()
+
+    private val _isChecking = MutableStateFlow(false)
+    val isChecking = _isChecking.asStateFlow()
+
+    private val _downloadedFile = MutableStateFlow<File?>(null)
+    val downloadedFile = _downloadedFile.asStateFlow()
+
+    private var pendingApkPath: String? = null
+
+    suspend fun checkForUpdates(context: Context, isManual: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
+        if (_isChecking.value) return@withContext null
+        _isChecking.value = true
+        var result: UpdateInfo? = null
+
+        try {
+            // First check version.json
+            val rawJson = fetchUrlText(VERSION_JSON_URL)
+            if (rawJson != null) {
+                val json = JSONObject(rawJson)
+                val remoteCode = json.optInt("versionCode", 0)
+                val remoteName = json.optString("versionName", "1.0.0")
+                val cleanNotes = json.optString("releaseNotes", "SmartFleet Update")
+                    .filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".-," }
+                val apkUrl = json.optString("apkUrl", "")
+
+                if (remoteCode > BuildConfig.VERSION_CODE && apkUrl.isNotBlank()) {
+                    result = UpdateInfo(
+                        versionCode = remoteCode,
+                        versionName = remoteName,
+                        releaseNotes = cleanNotes,
+                        apkUrl = apkUrl,
+                    )
+                }
+            }
+
+            // Fallback to GitHub Releases API if needed
+            if (result == null) {
+                val ghJsonStr = fetchUrlText(GITHUB_LATEST_RELEASE_URL)
+                if (ghJsonStr != null) {
+                    val gh = JSONObject(ghJsonStr)
+                    val tagName = gh.optString("tag_name", "").removePrefix("v")
+                    val body = gh.optString("body", "Bug fixes and performance improvements")
+                    .filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".-," }
+                    val assets = gh.optJSONArray("assets")
+                    var downloadUrl = ""
+                    if (assets != null) {
+                        for (i in 0 until assets.length()) {
+                            val asset = assets.getJSONObject(i)
+                            if (asset.optString("name", "").endsWith(".apk")) {
+                                downloadUrl = asset.optString("browser_download_url", "")
+                                break
+                            }
+                        }
+                    }
+                    val codeGuess = tagName.filter { it.isDigit() }.toIntOrNull() ?: 0
+                    if (codeGuess > BuildConfig.VERSION_CODE && downloadUrl.isNotBlank()) {
+                        result = UpdateInfo(
+                            versionCode = codeGuess,
+                            versionName = tagName,
+                            releaseNotes = body,
+                            apkUrl = downloadUrl,
+                        )
+                    }
+                }
+            }
+
+            _updateInfo.value = result
+        } catch (e: Exception) {
+            e.printStackTrace()
+        } finally {
+            _isChecking.value = false
+        }
+        result
+    }
+
+    suspend fun downloadUpdate(
+        context: Context,
+        info: UpdateInfo,
+        onSuccess: (File) -> Unit,
+        onError: (String) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        try {
+            _downloadProgress.value = 0.01f
+            val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
+            val destFile = File(updateDir, "smartfleet-v${info.versionName}.apk")
+
+            // If already downloaded and valid, skip re-download!
+            if (destFile.exists() && destFile.length() > 10 * 1024 * 1024) {
+                _downloadProgress.value = 1.0f
+                _downloadedFile.value = destFile
+                withContext(Dispatchers.Main) { onSuccess(destFile) }
+                return@withContext
+            }
+
+            val url = URL(info.apkUrl)
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 30000
+                instanceFollowRedirects = true
+            }
+            connection.connect()
+
+            val totalBytes = connection.contentLengthLong
+            var downloadedBytes = 0L
+
+            connection.inputStream.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    val buffer = ByteArray(8192)
+                    var read: Int
+                    while (input.read(buffer).also { read = it } != -1) {
+                        output.write(buffer, 0, read)
+                        downloadedBytes += read
+                        if (totalBytes > 0) {
+                            _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
+                        }
+                    }
+                }
+            }
+
+            _downloadProgress.value = 1.0f
+            _downloadedFile.value = destFile
+            withContext(Dispatchers.Main) { onSuccess(destFile) }
+        } catch (e: Exception) {
+            _downloadProgress.value = null
+            withContext(Dispatchers.Main) { onError(e.localizedMessage ?: "Download failed") }
+        }
+    }
+
+    fun promptInstall(context: Context, apkFile: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                pendingApkPath = apkFile.absolutePath
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(intent)
+                return
+            }
+        }
+        launchInstallIntent(context, apkFile)
+    }
+
+    fun onActivityResumed(context: Context) {
+        val path = pendingApkPath ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (context.packageManager.canRequestPackageInstalls()) {
+                val file = File(path)
+                if (file.exists() && file.length() > 0) {
+                    pendingApkPath = null
+                    launchInstallIntent(context, file)
+                }
+            }
+        }
+    }
+
+    private fun launchInstallIntent(context: Context, apkFile: File) {
+        try {
+            val apkUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun dismissUpdate() {
+        _updateInfo.value = null
+        _downloadProgress.value = null
+    }
+
+    private fun fetchUrlText(urlString: String): String? = runCatching {
+        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 8000
+            setRequestProperty("User-Agent", "SmartFleet-Android")
+        }
+        if (conn.responseCode in 200..299) {
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } else null
+    }.getOrNull()
+}

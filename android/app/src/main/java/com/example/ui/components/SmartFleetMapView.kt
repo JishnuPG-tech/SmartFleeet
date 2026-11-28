@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.i18n.LocalAppStrings
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -278,8 +280,9 @@ fun SmartFleetMapView(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
+                    val strings = LocalAppStrings.current
                     Text(
-                        text = "Get Directions",
+                        text = strings.getDirections,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )

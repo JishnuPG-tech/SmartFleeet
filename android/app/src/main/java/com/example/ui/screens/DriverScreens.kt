@@ -388,13 +388,13 @@ private fun DriverShipmentCard(
     val strings = LocalAppStrings.current
 
     val isArriving = shipment.status == "arriving"
-    val displayTitle = shipment.driverName?.takeIf { it.isNotBlank() } ?: "Active Shipment"
+    val displayTitle = shipment.driverName?.takeIf { it.isNotBlank() } ?: strings.driverActiveTrip
     VahanGroupedCard(
         title = displayTitle,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "#${shipment.code}",
+                    shipment.code,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
                     fontWeight = FontWeight.Bold,
