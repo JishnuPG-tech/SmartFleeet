@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,12 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Person
@@ -38,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -55,9 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -66,6 +73,8 @@ import com.example.data.local.UserEntity
 import com.example.data.remote.SyncBackendMode
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.ui.components.VahanButton
+import com.example.ui.components.VahanButtonStyle
 import com.example.ui.theme.LocalVahanColors
 import com.example.ui.theme.ThemeMode
 
@@ -82,14 +91,31 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onBack: () -> Unit,
+    onUpdateDriverProfile: ((name: String, plate: String, license: String) -> Unit)? = null,
+    onUpdateAdminProfile: ((name: String, company: String, hub: String, phone: String) -> Unit)? = null,
 ) {
     BackHandler { onBack() }
 
+    val context = LocalContext.current
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
+
+    // Dialog States
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+    var showVehicleCompanyDialog by remember { mutableStateOf(false) }
+    var showPhoneDialog by remember { mutableStateOf(false) }
+    var showHelpDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showVersionDialog by remember { mutableStateOf(false) }
+
+    // Form states for profile/vehicle edits
+    var editName by remember(user?.name) { mutableStateOf(user?.name ?: "") }
+    var editVehiclePlate by remember(user?.vehiclePlate) { mutableStateOf(user?.vehiclePlate ?: "") }
+    var editCompany by remember(user?.company) { mutableStateOf(user?.company ?: "") }
+    var editPhone by remember(user?.phone) { mutableStateOf(user?.phone ?: "") }
 
     Scaffold(
         containerColor = colors.bg,
@@ -157,6 +183,10 @@ fun SettingsScreen(
                         label = "Profile",
                         trailingText = user?.name ?: "User",
                         showChevron = true,
+                        onClick = {
+                            editName = user?.name ?: ""
+                            showProfileDialog = true
+                        },
                     )
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     if (user?.role == "driver") {
@@ -165,21 +195,33 @@ fun SettingsScreen(
                             label = "Vehicle",
                             trailingText = user.vehiclePlate.ifBlank { "KL 07 AB 1234" },
                             showChevron = true,
+                            onClick = {
+                                editVehiclePlate = user.vehiclePlate.ifBlank { "KL 07 AB 1234" }
+                                showVehicleCompanyDialog = true
+                            },
                         )
                     } else {
                         SettingsRow(
                             icon = Icons.Filled.Business,
                             label = "Company",
-                            trailingText = user?.company?.ifBlank { "Kochi Fleet Hub" } ?: "Kochi Fleet Hub",
+                            trailingText = user?.company?.ifBlank { "Menon Freight" } ?: "Menon Freight",
                             showChevron = true,
+                            onClick = {
+                                editCompany = user?.company?.ifBlank { "Menon Freight" } ?: "Menon Freight"
+                                showVehicleCompanyDialog = true
+                            },
                         )
                     }
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
                         icon = Icons.Filled.Phone,
                         label = "Phone",
-                        trailingText = user?.phone?.let { "+91 $it" } ?: "+91 9847001122",
+                        trailingText = user?.phone?.let { "+91 $it" } ?: "+91 9446000001",
                         showChevron = true,
+                        onClick = {
+                            editPhone = user?.phone ?: "9446000001"
+                            showPhoneDialog = true
+                        },
                     )
                 }
 
@@ -228,22 +270,25 @@ fun SettingsScreen(
                 // Section: SUPPORT
                 SettingsSection(title = "SUPPORT") {
                     SettingsRow(
-                        icon = Icons.Filled.HelpOutline,
+                        icon = Icons.AutoMirrored.Filled.HelpOutline,
                         label = "Help center",
                         showChevron = true,
+                        onClick = { showHelpDialog = true },
                     )
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
                         icon = Icons.Filled.Security,
                         label = "Privacy policy",
                         showChevron = true,
+                        onClick = { showPrivacyDialog = true },
                     )
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
-                        icon = Icons.Filled.Security,
+                        icon = Icons.Filled.Info,
                         label = strings.versionLabel,
                         trailingText = "v2.6.1",
-                        showChevron = false,
+                        showChevron = true,
+                        onClick = { showVersionDialog = true },
                     )
                 }
 
@@ -303,14 +348,20 @@ fun SettingsScreen(
         }
     }
 
+    // 1. Language Dialog (THEME-MATCHED)
     if (showLanguageDialog) {
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
             title = {
                 Text(
                     strings.langToggle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = colors.text,
                 )
             },
             text = {
@@ -343,7 +394,10 @@ fun SettingsScreen(
                                     onLanguageChange(lang)
                                     showLanguageDialog = false
                                 },
-                                colors = RadioButtonDefaults.colors(selectedColor = colors.brand),
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = colors.brand,
+                                    unselectedColor = colors.textSecondary,
+                                ),
                             )
                         }
                     }
@@ -352,20 +406,26 @@ fun SettingsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text(strings.btnCancel, fontWeight = FontWeight.Bold)
+                    Text(strings.btnCancel, fontWeight = FontWeight.Bold, color = colors.brand)
                 }
             },
         )
     }
 
+    // 2. Appearance Dialog (THEME-MATCHED)
     if (showAppearanceDialog) {
         AlertDialog(
             onDismissRequest = { showAppearanceDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
             title = {
                 Text(
                     strings.appearance,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = colors.text,
                 )
             },
             text = {
@@ -399,7 +459,10 @@ fun SettingsScreen(
                                     onThemeChange(mode)
                                     showAppearanceDialog = false
                                 },
-                                colors = RadioButtonDefaults.colors(selectedColor = colors.brand),
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = colors.brand,
+                                    unselectedColor = colors.textSecondary,
+                                ),
                             )
                         }
                     }
@@ -408,26 +471,341 @@ fun SettingsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showAppearanceDialog = false }) {
-                    Text(strings.btnCancel, fontWeight = FontWeight.Bold)
+                    Text(strings.btnCancel, fontWeight = FontWeight.Bold, color = colors.brand)
                 }
             },
         )
     }
 
+    // 3. Edit Profile Dialog (THEME-MATCHED & FUNCTIONAL)
+    if (showProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showProfileDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "Profile Details",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Full Name", style = MaterialTheme.typography.bodySmall) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "Role: ${user?.role?.uppercase() ?: "DRIVER"} · ID: ${user?.id?.take(8) ?: "—"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showProfileDialog = false
+                        if (user?.role == "driver") {
+                            onUpdateDriverProfile?.invoke(editName, user.vehiclePlate, user.licenseNumber)
+                        } else if (user != null) {
+                            onUpdateAdminProfile?.invoke(editName, user.company, user.hub, user.phone)
+                        }
+                    },
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold, color = colors.brand)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileDialog = false }) {
+                    Text(strings.btnCancel, color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    // 4. Vehicle / Company Dialog (THEME-MATCHED & FUNCTIONAL)
+    if (showVehicleCompanyDialog) {
+        val isDriver = user?.role == "driver"
+        AlertDialog(
+            onDismissRequest = { showVehicleCompanyDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    if (isDriver) "Vehicle Info" else "Company Info",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (isDriver) {
+                        OutlinedTextField(
+                            value = editVehiclePlate,
+                            onValueChange = { editVehiclePlate = it.uppercase() },
+                            label = { Text("Vehicle Plate", style = MaterialTheme.typography.bodySmall) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = editCompany,
+                            onValueChange = { editCompany = it },
+                            label = { Text("Company Name", style = MaterialTheme.typography.bodySmall) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showVehicleCompanyDialog = false
+                        if (isDriver && user != null) {
+                            onUpdateDriverProfile?.invoke(user.name, editVehiclePlate, user.licenseNumber)
+                        } else if (user != null) {
+                            onUpdateAdminProfile?.invoke(user.name, editCompany, user.hub, user.phone)
+                        }
+                    },
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold, color = colors.brand)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVehicleCompanyDialog = false }) {
+                    Text(strings.btnCancel, color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    // 5. Phone Edit Dialog (THEME-MATCHED & FUNCTIONAL)
+    if (showPhoneDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhoneDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "Contact Phone",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editPhone,
+                        onValueChange = { editPhone = it.filter(Char::isDigit).take(10) },
+                        label = { Text("Phone Number", style = MaterialTheme.typography.bodySmall) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPhoneDialog = false
+                        if (user?.role == "driver" && user != null) {
+                            onUpdateDriverProfile?.invoke(user.name, user.vehiclePlate, user.licenseNumber)
+                        } else if (user != null) {
+                            onUpdateAdminProfile?.invoke(user.name, user.company, user.hub, editPhone)
+                        }
+                    },
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold, color = colors.brand)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPhoneDialog = false }) {
+                    Text(strings.btnCancel, color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    // 6. Help Center Dialog (THEME-MATCHED & FUNCTIONAL)
+    if (showHelpDialog) {
+        AlertDialog(
+            onDismissRequest = { showHelpDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "Fleet Help Center",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "24/7 Kochi Hub Dispatch Line:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Text(
+                        "+91 484 2668000",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.brand,
+                    )
+                    HorizontalDivider(color = colors.divider)
+                    Text(
+                        "NH-66 Highway Police & Ambulance:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Text(
+                        "1033 (Toll Free)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.brand,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showHelpDialog = false
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:04842668000"))
+                        runCatching { context.startActivity(intent) }
+                    },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.brand)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Call Dispatch", fontWeight = FontWeight.Bold, color = colors.brand)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHelpDialog = false }) {
+                    Text("Close", color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    // 7. Privacy Policy Dialog (THEME-MATCHED)
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "Privacy & Data Policy",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "• GPS Telemetry: Location is captured only during active highway corridor trips to verify arrival.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.text,
+                    )
+                    Text(
+                        "• Proof of Delivery: Photos and signatures are encrypted and retained for 90 days for audit records.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.text,
+                    )
+                    Text(
+                        "• Security: All communications use SSL encryption with zero commercial ad trackers.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.text,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) {
+                    Text("Understood", fontWeight = FontWeight.Bold, color = colors.brand)
+                }
+            },
+        )
+    }
+
+    // 8. Version Dialog (THEME-MATCHED)
+    if (showVersionDialog) {
+        AlertDialog(
+            onDismissRequest = { showVersionDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "SmartFleet Enterprise",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.text,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Version: 2.6.1", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
+                    Text("Build: 2026.11.28-release", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Target SDK: Android 14 (API 34)", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Backend Engine: Supabase Cloud Ready", style = MaterialTheme.typography.bodySmall, color = colors.brand)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showVersionDialog = false }) {
+                    Text("OK", fontWeight = FontWeight.Bold, color = colors.brand)
+                }
+            },
+        )
+    }
+
+    // 9. Sign Out Dialog (THEME-MATCHED)
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.text,
+            shape = RoundedCornerShape(18.dp),
             title = {
                 Text(
                     strings.btnSignOut,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = colors.text,
                 )
             },
             text = {
                 Text(
                     strings.confirmSignOutDesc,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
                 )
             },
             confirmButton = {
@@ -447,7 +825,11 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSignOutDialog = false }) {
-                    Text(strings.btnCancel, fontWeight = FontWeight.Bold)
+                    Text(
+                        strings.btnCancel,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.text,
+                    )
                 }
             },
         )
@@ -538,9 +920,15 @@ private fun SettingsRow(
                     fontSize = 13.5.sp,
                 ),
                 color = colors.text,
+                maxLines = 1,
+                softWrap = false,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f, fill = false),
+            horizontalArrangement = Arrangement.End,
+        ) {
             if (trailingText != null) {
                 Text(
                     text = trailingText,
@@ -549,6 +937,8 @@ private fun SettingsRow(
                         fontSize = 12.5.sp,
                     ),
                     color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (showChevron) Spacer(Modifier.width(4.dp))
             }
@@ -606,6 +996,8 @@ private fun SettingsSwitchRow(
                     fontSize = 13.5.sp,
                 ),
                 color = colors.text,
+                maxLines = 1,
+                softWrap = false,
             )
         }
         Switch(

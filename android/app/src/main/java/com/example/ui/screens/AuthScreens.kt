@@ -389,14 +389,15 @@ fun LoginScreen(
             .background(colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding(),
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxSize()
+                .widthIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             // Top Bar
             Row(
@@ -668,14 +669,15 @@ fun RegisterDriverScreen(
             .background(colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding(),
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxSize()
+                .widthIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 strings.registerTitle,

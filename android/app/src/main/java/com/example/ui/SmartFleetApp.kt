@@ -189,6 +189,8 @@ fun SmartFleetApp(
                         viewModel.logout()
                     },
                     onBack = { showSettings = false },
+                    onUpdateDriverProfile = { n, p, l -> viewModel.updateDriverProfile(n, p, l) },
+                    onUpdateAdminProfile = { n, c, h, p -> viewModel.updateAdminProfile(n, c, h, p) },
                 )
             }
 
