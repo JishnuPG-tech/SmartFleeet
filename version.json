@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
-  "releaseNotes": "Real OpenStreetMap integration with start and end markers, purged all fake demo data, verified Driver Jishnu, and hardened enterprise encryption.",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/latest/download/smartfleet-vahan-release.apk"
+  "versionCode": 9,
+  "versionName": "1.0.8",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.8/smartfleet-vahan-release.apk",
+  "releaseNotes": "Interactive OpenStreetMap rendering, structured notifications without special characters, large rectangular OTA updater, and project details."
 }

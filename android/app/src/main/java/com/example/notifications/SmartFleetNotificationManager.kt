@@ -16,6 +16,18 @@ object SmartFleetNotificationManager {
     private const val CHANNEL_NAME = "SmartFleet Alerts"
     private var initialized = false
 
+    private fun cleanTrip(code: String): String {
+        val raw = code.replace("#", "").trim()
+        return if (raw.startsWith("SHP-2026-")) "Trip " + raw.removePrefix("SHP-2026-")
+        else if (raw.startsWith("SHP-")) "Trip " + raw.removePrefix("SHP-")
+        else if (!raw.lowercase().startsWith("trip")) "Trip $raw"
+        else raw
+    }
+
+    private fun cleanText(text: String): String {
+        return text.replace("#", "").replace("🚚", "").replace("📦", "").trim()
+    }
+
     fun ensureChannel(context: Context) {
         if (initialized) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -48,6 +60,7 @@ object SmartFleetNotificationManager {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        val tripLabel = cleanTrip(shipmentCode)
         val pendingIntent = PendingIntent.getActivity(
             context,
             shipmentCode.hashCode(),
@@ -58,8 +71,8 @@ object SmartFleetNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("📦 New Shipment Assigned · #$shipmentCode")
-            .setContentText("$originCity → $destCity · Tap to view and accept")
+            .setContentTitle("SmartFleet · $tripLabel Assigned")
+            .setContentText("Corridor $originCity to $destCity · Tap to view and accept")
             .setStyle(NotificationCompat.BigTextStyle().bigText("New shipment assignment: Route from $originCity to $destCity. Tap to accept and start trip."))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -83,6 +96,8 @@ object SmartFleetNotificationManager {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        val tripLabel = cleanTrip(shipmentCode)
+        val cAction = cleanText(actionText)
         val pendingIntent = PendingIntent.getActivity(
             context,
             (shipmentCode + actionText).hashCode(),
@@ -93,9 +108,9 @@ object SmartFleetNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("🚚 $driverName · #$shipmentCode")
-            .setContentText(actionText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$driverName: $actionText for Trip #$shipmentCode"))
+            .setContentTitle("SmartFleet · Driver $driverName")
+            .setContentText("$cAction for $tripLabel")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Driver $driverName: $cAction for $tripLabel"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setSound(soundUri)
@@ -118,6 +133,8 @@ object SmartFleetNotificationManager {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        val cleanT = cleanText(title)
+        val cleanM = cleanText(message)
         val pendingIntent = PendingIntent.getActivity(
             context,
             tag.hashCode(),
@@ -128,9 +145,9 @@ object SmartFleetNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(cleanT)
+            .setContentText(cleanM)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(cleanM))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setSound(soundUri)

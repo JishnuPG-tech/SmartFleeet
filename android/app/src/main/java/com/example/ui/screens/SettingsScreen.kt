@@ -1,5 +1,6 @@
 package com.example.ui.screens
 import com.example.BuildConfig
+import androidx.compose.ui.graphics.Color
 
 import com.example.ota.OtaUpdateManager
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +115,7 @@ fun SettingsScreen(
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     var isCheckingUpdates by remember { mutableStateOf(false) }
+    var showUpToDatePill by remember { mutableStateOf(false) }
 
     // Dialog States
     var showSignOutDialog by remember { mutableStateOf(false) }
@@ -281,7 +283,11 @@ fun SettingsScreen(
                                     val update = OtaUpdateManager.checkForUpdates(context, isManual = true)
                                     isCheckingUpdates = false
                                     if (update == null) {
-                                        Toast.makeText(context, strings.appUpToDate, Toast.LENGTH_SHORT).show()
+                                        showUpToDatePill = true
+                                        scope.launch {
+                                            kotlinx.coroutines.delay(2600)
+                                            showUpToDatePill = false
+                                        }
                                     }
                                 }
                             }
@@ -772,28 +778,29 @@ fun SettingsScreen(
         )
     }
 
-    // 8. Version Dialog (THEME-MATCHED)
+    // 8. Version Dialog (ENTERPRISE PROJECT SPECS)
     if (showVersionDialog) {
         AlertDialog(
             onDismissRequest = { showVersionDialog = false },
             containerColor = colors.surface,
             titleContentColor = colors.text,
             textContentColor = colors.text,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    "SmartFleet Enterprise",
+                    "SmartFleet Enterprise Fleet Manager",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.text,
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Version: 2.6.1", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
-                    Text("Build: 2026.11.28-release", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Text("Target SDK: Android 14 (API 34)", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Text("Backend Engine: Supabase Cloud Ready", style = MaterialTheme.typography.bodySmall, color = colors.brand)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.brand)
+                    Text("Architecture: 64-bit ARM (ARM64-v8a)", style = MaterialTheme.typography.bodySmall, color = colors.text)
+                    Text("Network: Kerala Freight Corridor & National Hubs", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Target OS: Android 8.0 - 15 (API 26-35)", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Security: Authenticated & End-to-End Encrypted", style = MaterialTheme.typography.bodySmall, color = colors.brand)
                 }
             },
             confirmButton = {
@@ -802,6 +809,36 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+
+
+    // Up To Date Pill (No icons, clean emerald theme)
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showUpToDatePill,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically(initialOffsetY = { it / 2 }),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically(targetOffsetY = { it / 2 }),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(bottom = 36.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF1E211D),
+                border = BorderStroke(1.dp, colors.brand.copy(alpha = 0.6f)),
+                shadowElevation = 8.dp,
+            ) {
+                Text(
+                    text = strings.appUpToDate,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                )
+            }
+        }
     }
 
     // 9. Sign Out Dialog (THEME-MATCHED)
@@ -915,7 +952,7 @@ private fun SettingsRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = true),
         ) {
             Box(
                 modifier = Modifier
@@ -940,12 +977,12 @@ private fun SettingsRow(
                 ),
                 color = colors.text,
                 maxLines = 1,
-                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f, fill = false),
+            
             horizontalArrangement = Arrangement.End,
         ) {
             if (trailingText != null) {

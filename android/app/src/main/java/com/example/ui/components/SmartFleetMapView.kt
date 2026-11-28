@@ -69,28 +69,116 @@ fun SmartFleetMapView(
     val trackLat = currentLat ?: destLat
     val trackLng = currentLng ?: destLng
 
-    val htmlContent = remember(originLat, originLng, destLat, destLng) {
-        val sb = StringBuilder()
-        sb.append("<!DOCTYPE html><html><head>")
-        sb.append("<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'/>")
-        sb.append("<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>")
-        sb.append("<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>")
-        sb.append("<style>")
-        sb.append("html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background-color: #161815; }")
-        sb.append(".leaflet-container { background-color: #161815; }")
-        sb.append(".leaflet-popup-content-wrapper { background: #1F211E; color: #FFF; border: 1px solid #34D399; font-size: 11px; }")
-        sb.append(".leaflet-popup-tip { background: #1F211E; }")
-        sb.append("</style></head><body><div id='map'></div><script>")
-        sb.append("var map = L.map('map', { zoomControl: false, attributionControl: false });")
-        sb.append("L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);")
-        sb.append("var startPt = [").append(originLat).append(", ").append(originLng).append("];")
-        sb.append("var endPt = [").append(destLat).append(", ").append(destLng).append("];")
-        sb.append("var path = L.polyline([startPt, endPt], { color: '#10B981', weight: 4, opacity: 0.9, dashArray: '6, 8' }).addTo(map);")
-        sb.append("L.circleMarker(startPt, { radius: 7, fillColor: '#34D399', color: '#FFF', weight: 2, fillOpacity: 1 }).addTo(map).bindPopup('<b>Start:</b> ").append(originCity).append("');")
-        sb.append("L.circleMarker(endPt, { radius: 8, fillColor: '#EF4444', color: '#FFF', weight: 2, fillOpacity: 1 }).addTo(map).bindPopup('<b>End:</b> ").append(destCity).append("');")
-        sb.append("map.fitBounds(L.latLngBounds([startPt, endPt]), { padding: [35, 35] });")
-        sb.append("</script></body></html>")
-        sb.toString()
+    // Self-contained, resilient OpenStreetMap Leaflet HTML with instant SVG fallback
+    val htmlContent = remember(originLat, originLng, destLat, destLng, originCity, destCity) {
+        val oCity = originCity.replace("'", "\'")
+        val dCity = destCity.replace("'", "\'")
+        """
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; width: 100%; margin: 0; padding: 0; background: #161815; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
+    #map { height: 100%; width: 100%; position: absolute; top: 0; left: 0; z-index: 10; background: #161815; }
+    .leaflet-container { background: #161815 !important; }
+    .route-svg-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+    .city-tag {
+      position: absolute; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; color: #FFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4); z-index: 20; pointer-events: none;
+    }
+    .tag-start { background: #059669; border: 1px solid #34D399; }
+    .tag-end { background: #DC2626; border: 1px solid #F87171; }
+    .leaflet-popup-content-wrapper { background: #1F211E !important; color: #FFF !important; border: 1px solid #10B981 !important; border-radius: 8px !important; font-size: 11px !important; }
+    .leaflet-popup-tip { background: #1F211E !important; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <svg class="route-svg-bg" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#222521" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#grid)" />
+    <!-- Route Line -->
+    <line x1="22%" y1="72%" x2="78%" y2="28%" stroke="#10B981" stroke-width="4" stroke-dasharray="6,6" stroke-linecap="round"/>
+    <!-- Origin Marker -->
+    <circle cx="22%" cy="72%" r="8" fill="#10B981" stroke="#FFFFFF" stroke-width="2.5"/>
+    <!-- Destination Marker -->
+    <circle cx="78%" cy="28%" r="9" fill="#EF4444" stroke="#FFFFFF" stroke-width="2.5"/>
+  </svg>
+
+  <script>
+    function renderMap() {
+      try {
+        if (typeof L === 'undefined') {
+          return;
+        }
+        var map = L.map('map', {
+          zoomControl: false,
+          attributionControl: false
+        });
+        
+        var tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19
+        }).addTo(map);
+
+        var startPt = [$originLat, $originLng];
+        var endPt = [$destLat, $destLng];
+
+        var routeLine = L.polyline([startPt, endPt], {
+          color: '#10B981',
+          weight: 4,
+          opacity: 0.95,
+          dashArray: '6, 8',
+          lineCap: 'round'
+        }).addTo(map);
+
+        L.circleMarker(startPt, {
+          radius: 8,
+          fillColor: '#10B981',
+          color: '#FFFFFF',
+          weight: 2.5,
+          fillOpacity: 1
+        }).addTo(map).bindPopup('<b>Start:</b> $oCity');
+
+        L.circleMarker(endPt, {
+          radius: 9,
+          fillColor: '#EF4444',
+          color: '#FFFFFF',
+          weight: 2.5,
+          fillOpacity: 1
+        }).addTo(map).bindPopup('<b>End:</b> $dCity');
+
+        var bounds = L.latLngBounds([startPt, endPt]);
+        map.fitBounds(bounds, { padding: [35, 35] });
+
+        // Repeated invalidateSize to avoid zero-dimension WebKit blanking
+        setTimeout(function() { map.invalidateSize(); }, 150);
+        setTimeout(function() { map.invalidateSize(); }, 400);
+        setTimeout(function() { map.invalidateSize(); }, 800);
+      } catch (e) {
+        console.error("OSM Init error:", e);
+      }
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      renderMap();
+    } else {
+      window.addEventListener('DOMContentLoaded', renderMap);
+    }
+    window.addEventListener('load', function() {
+      setTimeout(renderMap, 200);
+    });
+  </script>
+</body>
+</html>
+        """.trimIndent()
     }
 
     Card(
@@ -111,9 +199,13 @@ fun SmartFleetMapView(
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            setBackgroundColor(0xFF161815.toInt())
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.allowFileAccess = true
+                            settings.allowContentAccess = true
                             settings.cacheMode = WebSettings.LOAD_DEFAULT
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             webViewClient = WebViewClient()
                             loadDataWithBaseURL("https://openstreetmap.org", htmlContent, "text/html", "UTF-8", null)
                         }

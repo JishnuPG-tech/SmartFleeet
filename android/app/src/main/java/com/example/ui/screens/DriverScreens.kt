@@ -156,12 +156,12 @@ fun DriverTripsScreen(
         ) {
             
 
-            // Live GPS Status Banner when in transit
-            if (activeTransitTrip != null) {
+            // Show Location Permission Prompt only if missing
+            if (activeTransitTrip != null && !hasLocationPermission) {
                 item {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isTrackingGps) colors.brandLight else colors.statusWaitingSoft,
+                        color = colors.statusWaitingSoft,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -178,31 +178,29 @@ fun DriverTripsScreen(
                                 Icon(
                                     imageVector = Icons.Filled.GpsFixed,
                                     contentDescription = null,
-                                    tint = if (isTrackingGps) colors.brand else colors.statusWaiting,
+                                    tint = colors.statusWaiting,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = if (isTrackingGps) "Sharing location with dispatch" else "GPS connecting…",
+                                    text = "Enable GPS for navigation tracking",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
-                            if (!hasLocationPermission) {
-                                TextButton(
-                                    onClick = {
-                                        locationPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                                            ),
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("enable_gps_button"),
-                                ) {
-                                    Text(strings.btnEnableGps, style = MaterialTheme.typography.labelSmall)
-                                }
+                            TextButton(
+                                onClick = {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.testTag("enable_gps_button"),
+                            ) {
+                                Text(strings.btnEnableGps, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -418,15 +416,8 @@ private fun DriverShipmentCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        Icons.Filled.LocalShipping,
-                        contentDescription = null,
-                        tint = colors.brand,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Arrived at destination · High priority",
+                        text = "Arrived at destination hub",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.brand,
                         fontWeight = FontWeight.Bold,
