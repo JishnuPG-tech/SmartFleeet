@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
-  "releaseNotes": "100 percent complete Malayalam localization, aligned card layout, pure enterprise admin and driver accounts, and dynamic hubs sync with Web Console.",
+  "versionCode": 7,
+  "versionName": "1.0.6",
+  "releaseNotes": "Check for Updates option in Settings, removed offline mode and large text, improved OTA stability.",
   "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/latest/download/smartfleet-vahan-release.apk"
 }

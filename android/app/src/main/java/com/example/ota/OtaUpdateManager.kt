@@ -49,7 +49,21 @@ object OtaUpdateManager {
         var result: UpdateInfo? = null
 
         try {
-            // First check version.json
+            // Helper to strictly compare semver versions
+            fun isNewer(remote: String, current: String): Boolean {
+                val r = remote.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
+                val c = current.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
+                val maxLen = maxOf(r.size, c.size)
+                for (i in 0 until maxLen) {
+                    val rPart = r.getOrElse(i) { 0 }
+                    val cPart = c.getOrElse(i) { 0 }
+                    if (rPart > cPart) return true
+                    if (rPart < cPart) return false
+                }
+                return false
+            }
+
+            // 1. Check version.json
             val rawJson = fetchUrlText(VERSION_JSON_URL)
             if (rawJson != null) {
                 val json = JSONObject(rawJson)
@@ -59,9 +73,12 @@ object OtaUpdateManager {
                     .filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".-," }
                 val apkUrl = json.optString("apkUrl", "")
 
-                if (remoteCode > BuildConfig.VERSION_CODE && apkUrl.isNotBlank()) {
+                val newerCode = remoteCode > BuildConfig.VERSION_CODE
+                val newerName = isNewer(remoteName, BuildConfig.VERSION_NAME)
+
+                if ((newerCode || newerName) && apkUrl.isNotBlank()) {
                     result = UpdateInfo(
-                        versionCode = remoteCode,
+                        versionCode = if (remoteCode > 0) remoteCode else (BuildConfig.VERSION_CODE + 1),
                         versionName = remoteName,
                         releaseNotes = cleanNotes,
                         apkUrl = apkUrl,
@@ -69,14 +86,14 @@ object OtaUpdateManager {
                 }
             }
 
-            // Fallback to GitHub Releases API if needed
+            // 2. Fallback to GitHub Releases API if needed
             if (result == null) {
                 val ghJsonStr = fetchUrlText(GITHUB_LATEST_RELEASE_URL)
                 if (ghJsonStr != null) {
                     val gh = JSONObject(ghJsonStr)
                     val tagName = gh.optString("tag_name", "").removePrefix("v")
                     val body = gh.optString("body", "Bug fixes and performance improvements")
-                    .filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".-," }
+                        .filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".-," }
                     val assets = gh.optJSONArray("assets")
                     var downloadUrl = ""
                     if (assets != null) {
@@ -88,10 +105,10 @@ object OtaUpdateManager {
                             }
                         }
                     }
-                    val codeGuess = tagName.filter { it.isDigit() }.toIntOrNull() ?: 0
-                    if (codeGuess > BuildConfig.VERSION_CODE && downloadUrl.isNotBlank()) {
+
+                    if (isNewer(tagName, BuildConfig.VERSION_NAME) && downloadUrl.isNotBlank()) {
                         result = UpdateInfo(
-                            versionCode = codeGuess,
+                            versionCode = BuildConfig.VERSION_CODE + 1,
                             versionName = tagName,
                             releaseNotes = body,
                             apkUrl = downloadUrl,

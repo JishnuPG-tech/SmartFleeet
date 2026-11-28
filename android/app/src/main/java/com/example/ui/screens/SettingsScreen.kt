@@ -3,6 +3,11 @@ import com.example.BuildConfig
 
 import com.example.ota.OtaUpdateManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.compose.material.icons.filled.SystemUpdate
+
 
 import android.content.Intent
 import android.net.Uri
@@ -65,6 +70,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.SystemUpdate
+
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +112,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+    var isCheckingUpdates by remember { mutableStateOf(false) }
 
     // Dialog States
     var showSignOutDialog by remember { mutableStateOf(false) }
@@ -253,26 +264,30 @@ fun SettingsScreen(
                         showChevron = true,
                         onClick = { showAppearanceDialog = true },
                     )
-                    HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
-                    SettingsSwitchRow(
-                        icon = Icons.Filled.FormatSize,
-                        label = strings.largeTextToggle,
-                        checked = preferences.largeText,
-                        onCheckedChange = onLargeTextChange,
-                        tag = "settings_large_text_switch",
-                    )
-                    HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
-                    SettingsSwitchRow(
-                        icon = Icons.Filled.WifiOff,
-                        label = strings.offlineToggle,
-                        checked = preferences.offlineMode,
-                        onCheckedChange = onOfflineModeChange,
-                        tag = "settings_offline_switch",
-                    )
+
                 }
 
                 // Section: SUPPORT
                 SettingsSection(title = strings.sectionSupport) {
+                    SettingsRow(
+                        icon = Icons.Filled.SystemUpdate,
+                        label = strings.checkForUpdates,
+                        trailingText = if (isCheckingUpdates) strings.checkingForUpdates else "",
+                        showChevron = true,
+                        onClick = {
+                            if (!isCheckingUpdates) {
+                                isCheckingUpdates = true
+                                scope.launch {
+                                    val update = OtaUpdateManager.checkForUpdates(context, isManual = true)
+                                    isCheckingUpdates = false
+                                    if (update == null) {
+                                        Toast.makeText(context, strings.appUpToDate, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                    HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.HelpOutline,
                         label = strings.rowHelpCenter,
