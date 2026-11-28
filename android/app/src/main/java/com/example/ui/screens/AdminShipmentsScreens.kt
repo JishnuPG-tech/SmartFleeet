@@ -36,7 +36,9 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.AlertEntity
@@ -264,6 +267,7 @@ fun AdminShipmentDetailScreen(
 
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
+    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: "Unassigned Driver"
 
     var showReassignDialog by remember { mutableStateOf(false) }
     var showOverrideDialog by remember { mutableStateOf(false) }
@@ -275,11 +279,19 @@ fun AdminShipmentDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        shipment.code,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Column {
+                        Text(
+                            text = displayDriver,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Trip #${shipment.code}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
@@ -312,8 +324,19 @@ fun AdminShipmentDetailScreen(
             ) {
                 // 1. Route Corridor Card
                 VahanGroupedCard(
-                    title = shipment.code,
-                    trailing = { VahanStatusChip(status = shipment.status) },
+                    title = displayDriver,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "#${shipment.code}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            VahanStatusChip(status = shipment.status)
+                        }
+                    },
                 ) {
                     KeralaRouteCorridor(
                         originCode = shipment.originCode,
@@ -323,24 +346,49 @@ fun AdminShipmentDetailScreen(
                         progress = shipment.progress,
                         distanceKm = shipment.totalDistanceKm,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
                     Spacer(Modifier.height(8.dp))
+
+                    // Column-by-column organized details with ample space so vehicle plate never wraps
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.text,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = shipment.truckPlate ?: "—",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.brand,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Column(modifier = Modifier.weight(1.3f)) {
+                            Text(
+                                text = "CARGO & WEIGHT",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${shipment.cargoTitle} (${shipment.weightTons} T)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.text,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(
+                                text = "VEHICLE NUMBER",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = shipment.truckPlate?.takeIf { it.isNotBlank() } ?: "Not Assigned",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.brand,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
 

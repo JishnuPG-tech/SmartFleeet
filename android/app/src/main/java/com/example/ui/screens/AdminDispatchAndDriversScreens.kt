@@ -434,7 +434,7 @@ fun AdminDriversScreen(
                         HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
                         Spacer(Modifier.height(8.dp))
 
-                        // Column by column details
+                        // Column by column details organized across clean rows
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -446,44 +446,47 @@ fun AdminDriversScreen(
                                     color = colors.textSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.height(1.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = driver.vehiclePlate.ifBlank { "Not Assigned" },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "LICENSE NO",
+                                    text = "COMPLETED TRIPS",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     color = colors.textSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.height(1.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = driver.licenseNumber.ifBlank { "Submitted" },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.text,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Column(modifier = Modifier.weight(0.7f), horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "TRIPS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    color = colors.textSecondary,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.height(1.dp))
-                                Text(
-                                    text = "${driver.totalTripsCompleted}",
+                                    text = "${driver.totalTripsCompleted} Trips",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.brand,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "DRIVING LICENSE NUMBER",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = driver.licenseNumber.ifBlank { "Submitted for Verification" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.text,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
                         }
 
                         // One-tap approve button for pending drivers right on the card

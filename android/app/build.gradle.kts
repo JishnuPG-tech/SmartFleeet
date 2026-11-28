@@ -68,6 +68,11 @@ android {
     checkReleaseBuilds = false
     abortOnError = false
   }
+    packaging {
+    jniLibs {
+      keepDebugSymbols.add("**/*.so")
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

@@ -328,28 +328,33 @@ fun LoginScreen(
             .background(colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Top,
         ) {
-            // Top Bar: Clean SmartFleet branding & Language toggle
+            // Top Bar: SmartFleet logo & brand text locked to TOP-LEFT corner, language at top-right
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 22.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Image(
                         painter = painterResource(R.drawable.ic_smartfleet_logo),
                         contentDescription = "SmartFleet",
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(RoundedCornerShape(8.dp)),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -357,7 +362,7 @@ fun LoginScreen(
                         text = "SmartFleet",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
+                            fontSize = 22.sp,
                         ),
                         color = colors.text,
                     )
@@ -590,18 +595,22 @@ fun RegisterDriverScreen(
             .background(colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Top,
         ) {
+            // Top Bar: SmartFleet logo & brand text locked to TOP-LEFT corner
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -609,7 +618,7 @@ fun RegisterDriverScreen(
                     painter = painterResource(R.drawable.ic_smartfleet_logo),
                     contentDescription = "SmartFleet",
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(38.dp)
                         .clip(RoundedCornerShape(8.dp)),
                 )
                 Spacer(Modifier.width(10.dp))
@@ -617,12 +626,11 @@ fun RegisterDriverScreen(
                     text = "SmartFleet",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
+                        fontSize = 22.sp,
                     ),
                     color = colors.text,
                 )
             }
-            Spacer(Modifier.height(14.dp))
 
             Text(
                 strings.registerTitle,
