@@ -22,6 +22,7 @@ import com.example.hardware.LocationTracker
 import com.example.i18n.AppLanguage
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -118,6 +119,28 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+
+        // Real-time Push Notification & Supabase Sync Poller
+        viewModelScope.launch {
+            while (true) {
+                delay(5000L)
+                val user = uiState.value.currentUser ?: continue
+                runCatching {
+                    repository.pullRemoteUsers()
+                    repository.pullRemoteShipments()
+                    val notifs = repository.pollRemoteNotifications(user.id, user.role)
+                    for (n in notifs) {
+                        SmartFleetNotificationManager.notifyGeneral(
+                            context = getApplication(),
+                            title = n.title,
+                            message = n.message,
+                            tag = "notif_${n.id ?: System.currentTimeMillis()}",
+                        )
+                    }
+                }
+            }
+        }
+
             _isInitialized.value = true
         }
     }
@@ -179,6 +202,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
 
     fun checkApprovalStatus(onStatus: (String) -> Unit) = viewModelScope.launch {
         val id = uiState.value.preferences.loggedInUserId ?: return@launch
+        repository.pullRemoteUsers()
         val fresh = repository.getUserById(id)
         onStatus(fresh?.status ?: "pending")
     }
@@ -192,6 +216,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
             progress = 0.05f,
             offlineForced = uiState.value.preferences.offlineMode,
         )
+        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Trip Accepted · Load confirmed for pickup", shipmentId)
         emitMessage("Trip accepted!")
     }
 
@@ -225,6 +250,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
             progress = 0.18f,
             offlineForced = uiState.value.preferences.offlineMode,
         )
+        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Departed on highway · In Transit", shipmentId)
         emitMessage("Trip started. Live GPS telemetry enabled.")
     }
 
@@ -236,6 +262,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
             progress = 0.94f,
             offlineForced = uiState.value.preferences.offlineMode,
         )
+        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Arrived at destination hub", shipmentId)
     }
 
     fun startGpsTracking(activeShipmentId: String) {
@@ -253,6 +280,17 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
                     offlineForced = uiState.value.preferences.offlineMode,
                 )
             }
+        }
+    }
+
+    fun checkAutoGpsForDriver() {
+        val user = uiState.value.currentUser ?: return
+        if (user.role != "driver") return
+        val activeShipment = uiState.value.shipments.firstOrNull {
+            it.driverId == user.id && it.status in listOf("assigned", "accepted", "loading", "transit", "arriving")
+        }
+        if (activeShipment != null && !_isTrackingGps.value) {
+            startGpsTracking(activeShipment.id)
         }
     }
 
@@ -283,6 +321,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
             signatureSvg = signatureSvg,
             offlineForced = uiState.value.preferences.offlineMode,
         )
+        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Delivered successfully with verified POD", shipmentId)
         onComplete()
     }
 
@@ -349,7 +388,19 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
 
     fun reassignShipment(shipmentId: String, newDriverId: String) = viewModelScope.launch {
         repository.reassignShipment(shipmentId, newDriverId)
-        emitMessage("Shipment reassigned.")
+        val shipment = repository.getShipmentById(shipmentId)
+        val driver = repository.getUserById(newDriverId)
+
+        // Post status bar push notification immediately
+        if (shipment != null) {
+            SmartFleetNotificationManager.notifyJobAssigned(
+                context = getApplication(),
+                shipmentCode = shipment.code,
+                originCity = shipment.originCity,
+                destCity = shipment.destCity,
+            )
+        }
+        emitMessage("Shipment assigned to ${driver?.name ?: "driver"}.")
     }
 
     fun approveDriver(driverId: String) = viewModelScope.launch {

@@ -2,6 +2,10 @@ package com.example.hardware
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
 import android.os.Looper
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -23,52 +27,87 @@ data class GpsReading(
 )
 
 class LocationTracker(context: Context) {
+    private val appContext = context.applicationContext
     private val fusedClient: FusedLocationProviderClient =
-        LocationServices.getFusedLocationProviderClient(context.applicationContext)
+        LocationServices.getFusedLocationProviderClient(appContext)
+    private val locationManager: LocationManager? =
+        appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
     @SuppressLint("MissingPermission")
-    fun trackLiveLocation(intervalMs: Long = 5000L): Flow<GpsReading> = callbackFlow {
+    fun trackLiveLocation(intervalMs: Long = 4000L): Flow<GpsReading> = callbackFlow {
+        fun emitLocation(loc: Location) {
+            val speed = if (loc.hasSpeed()) (loc.speed * 3.6).toDouble() else 0.0
+            trySend(
+                GpsReading(
+                    latitude = loc.latitude,
+                    longitude = loc.longitude,
+                    speedKmh = speed.coerceAtLeast(0.0),
+                    heading = if (loc.hasBearing()) loc.bearing.toDouble() else 0.0,
+                    accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 5f,
+                    timestampMs = if (loc.time > 0L) loc.time else System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        // 1. Google Play Services Fused Location Provider
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-            .setMinUpdateIntervalMillis(3000L)
+            .setMinUpdateIntervalMillis(2000L)
             .setWaitForAccurateLocation(false)
             .build()
 
-        val callback = object : LocationCallback() {
+        val fusedCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                trySend(
-                    GpsReading(
-                        latitude = loc.latitude,
-                        longitude = loc.longitude,
-                        speedKmh = (loc.speed * 3.6).toDouble().coerceAtLeast(0.0),
-                        heading = loc.bearing.toDouble(),
-                        accuracyMeters = loc.accuracy,
-                        timestampMs = loc.time.takeIf { it > 0L } ?: System.currentTimeMillis(),
-                    ),
-                )
+                emitLocation(loc)
             }
         }
 
-        // Emit last known location quickly if available
         runCatching {
             fusedClient.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null) {
-                    trySend(
-                        GpsReading(
-                            latitude = loc.latitude,
-                            longitude = loc.longitude,
-                            speedKmh = (loc.speed * 3.6).toDouble().coerceAtLeast(0.0),
-                            heading = loc.bearing.toDouble(),
-                            accuracyMeters = loc.accuracy,
-                        ),
+                if (loc != null) emitLocation(loc)
+            }
+            fusedClient.requestLocationUpdates(request, fusedCallback, Looper.getMainLooper())
+        }
+
+        // 2. Hardware GPS Provider Fallback
+        val nativeListener = object : LocationListener {
+            override fun onLocationChanged(loc: Location) {
+                emitLocation(loc)
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+
+        runCatching {
+            locationManager?.let { lm ->
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let(::emitLocation)
+                    lm.requestLocationUpdates(
+                        LocationManager.GPS_PROVIDER,
+                        intervalMs,
+                        1f,
+                        nativeListener,
+                        Looper.getMainLooper(),
+                    )
+                }
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let(::emitLocation)
+                    lm.requestLocationUpdates(
+                        LocationManager.NETWORK_PROVIDER,
+                        intervalMs * 2,
+                        5f,
+                        nativeListener,
+                        Looper.getMainLooper(),
                     )
                 }
             }
-            fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
         }
 
         awaitClose {
-            runCatching { fusedClient.removeLocationUpdates(callback) }
+            runCatching { fusedClient.removeLocationUpdates(fusedCallback) }
+            runCatching { locationManager?.removeUpdates(nativeListener) }
         }
     }
 }

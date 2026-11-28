@@ -74,7 +74,36 @@ data class RemoteNotificationPayload(
 /**
  * Direct Supabase PostgREST API client matching live database schema.
  */
+@JsonClass(generateAdapter = true)
+data class RemoteUserStatusPatch(
+    val status: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteDriverStatusPatch(
+    val status: String,
+    val availability: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteNotificationDto(
+    val id: String? = null,
+    @Json(name = "user_id") val userId: String? = null,
+    @Json(name = "target_role") val targetRole: String? = null,
+    @Json(name = "shipment_id") val shipmentId: String? = null,
+    val title: String,
+    val message: String,
+    val type: String = "dispatch",
+    val read: Boolean = false,
+)
+
 interface SupabaseRestApi {
+    @GET("rest/v1/users?select=*")
+    suspend fun fetchUsers(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+    ): Response<List<RemoteUserDto>>
+
     @GET("rest/v1/shipments?select=*")
     suspend fun fetchShipments(
         @Header("apikey") apiKey: String,
@@ -113,6 +142,37 @@ interface SupabaseRestApi {
     ): Response<Unit>
 
     @POST("rest/v1/notifications")
+    @PATCH("rest/v1/users")
+    suspend fun patchUserStatus(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("phone") phoneFilter: String,
+        @Body patch: RemoteUserStatusPatch,
+    ): Response<Unit>
+
+    @PATCH("rest/v1/drivers")
+    suspend fun patchDriverStatus(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("phone") phoneFilter: String,
+        @Body patch: RemoteDriverStatusPatch,
+    ): Response<Unit>
+
+    @GET("rest/v1/notifications?read=eq.false&order=created_at.desc&limit=15")
+    suspend fun fetchUnreadNotifications(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+    ): Response<List<RemoteNotificationDto>>
+
+    @PATCH("rest/v1/notifications")
+    suspend fun markNotificationRead(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("id") idFilter: String,
+        @Body patch: Map<String, Boolean>,
+    ): Response<Unit>
+
+    @POST("rest/v1/notifications")
     suspend fun insertNotification(
         @Header("apikey") apiKey: String,
         @Header("Authorization") bearer: String,
@@ -141,6 +201,7 @@ data class RemoteUserDto(
     val role: String,
     val plate: String? = null,
     val license: String? = null,
+    val status: String = "active",
 )
 
 @JsonClass(generateAdapter = true)

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.VahanStatusChip
+import androidx.compose.material3.HorizontalDivider
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -779,7 +782,7 @@ fun WaitingApprovalScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(60.dp)
+                    .size(64.dp)
                     .clip(CircleShape)
                     .background(colors.statusWaitingSoft),
                 contentAlignment = Alignment.Center,
@@ -788,10 +791,10 @@ fun WaitingApprovalScreen(
                     Icons.Filled.HourglassTop,
                     contentDescription = null,
                     tint = colors.statusWaiting,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(30.dp),
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = strings.waitingTitle,
                 style = MaterialTheme.typography.titleLarge,
@@ -802,26 +805,45 @@ fun WaitingApprovalScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = strings.waitingDesc,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
+
+            // Column-by-column structured Driver Information Card
             VahanGroupedCard {
-                Text(
-                    user.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "${user.vehiclePlate} · ${user.phone}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "DRIVER DETAILS",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = colors.brand,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                    )
+                    VahanStatusChip(status = "pending", label = "Pending Approval")
+                }
+                Spacer(Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    DriverDetailColumnItem(label = "Driver Name", value = user.name)
+                    HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                    DriverDetailColumnItem(label = "Vehicle Registration", value = user.vehiclePlate.ifBlank { "Not Assigned" })
+                    HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                    DriverDetailColumnItem(label = "Phone Number", value = "+91 ${user.phone}")
+                    HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                    DriverDetailColumnItem(label = "Driving License", value = user.licenseNumber.ifBlank { "Submitted" })
+                }
             }
-            Spacer(Modifier.height(12.dp))
+
+            Spacer(Modifier.height(16.dp))
             VahanButton(
                 text = strings.btnCheckStatus,
                 icon = Icons.Filled.Refresh,
@@ -835,7 +857,7 @@ fun WaitingApprovalScreen(
                 icon = Icons.Filled.Phone,
                 tag = "waiting_call_admin_button",
                 onClick = {
-                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:9446000001"))
+                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:9847012345"))
                     runCatching { context.startActivity(intent) }
                 },
             )
@@ -849,5 +871,29 @@ fun WaitingApprovalScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DriverDetailColumnItem(
+    label: String,
+    value: String,
+) {
+    val colors = LocalVahanColors.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = colors.textSecondary,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.5.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }

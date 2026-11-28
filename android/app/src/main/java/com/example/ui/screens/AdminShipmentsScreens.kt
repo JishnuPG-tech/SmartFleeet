@@ -195,9 +195,21 @@ fun AdminShipmentsScreen(
                 }
             } else {
                 items(filteredShipments, key = { it.id }) { shipment ->
+                    val displayDriver = shipment.driverName?.takeIf { it.isNotBlank() } ?: "Unassigned Driver"
                     VahanGroupedCard(
-                        title = "${shipment.code} · ${shipment.driverName ?: "Unassigned"}",
-                        trailing = { VahanStatusChip(status = shipment.status) },
+                        title = displayDriver,
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "#${shipment.code}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                VahanStatusChip(status = shipment.status)
+                            }
+                        },
                         modifier = Modifier
                             .clickable { onSelectShipment(shipment.id) }
                             .testTag("admin_shipment_card_${shipment.id}"),

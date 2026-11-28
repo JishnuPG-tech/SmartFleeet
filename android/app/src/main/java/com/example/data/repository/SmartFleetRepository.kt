@@ -49,10 +49,11 @@ class SmartFleetRepository(
     val podRecordsFlow: Flow<List<PodRecordEntity>> = dao.observeAllPodRecords()
     val alertsFlow: Flow<List<AlertEntity>> = dao.observeAlerts()
 
-    suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
+    suspend fun ensureSeeded(): Unit = withContext(Dispatchers.IO) {
         dao.deleteLegacyDemoUsers()
         dao.deleteLegacyDemoShipments()
         SmartFleetSeedData.seedIfEmpty(dao)
+        pullRemoteUsers()
         pullRemoteShipments()
     }
 
@@ -161,6 +162,34 @@ class SmartFleetRepository(
     suspend fun approveDriver(driverId: String) = withContext(Dispatchers.IO) {
         val driver = dao.getUserById(driverId) ?: return@withContext
         dao.updateUser(driver.copy(status = "available", online = true))
+
+        if (backendMode == SyncBackendMode.SUPABASE_DIRECT && supabaseApi != null) {
+            runCatching {
+                val key = BuildConfig.SUPABASE_ANON_KEY
+                supabaseApi.patchUserStatus(
+                    apiKey = key,
+                    bearer = "Bearer $key",
+                    phoneFilter = "eq.${driver.phone}",
+                    patch = com.example.data.remote.RemoteUserStatusPatch("active"),
+                )
+                supabaseApi.patchDriverStatus(
+                    apiKey = key,
+                    bearer = "Bearer $key",
+                    phoneFilter = "eq.${driver.phone}",
+                    patch = com.example.data.remote.RemoteDriverStatusPatch("active", "available"),
+                )
+                supabaseApi.insertNotification(
+                    apiKey = key,
+                    bearer = "Bearer $key",
+                    payload = RemoteNotificationPayload(
+                        shipmentId = "system",
+                        title = "Account Approved!",
+                        message = "Your driver account is active. You can now accept loads.",
+                        type = "dispatch",
+                    ),
+                )
+            }
+        }
     }
 
     suspend fun setDriverBlocked(driverId: String, blocked: Boolean) = withContext(Dispatchers.IO) {
@@ -630,6 +659,7 @@ class SmartFleetRepository(
             synced += syncedIds.size
         }
 
+        pullRemoteUsers()
         pullRemoteShipments()
         val label = "Supabase Live"
         SyncSummary(
@@ -716,4 +746,85 @@ class SmartFleetRepository(
             SyncBackendMode.OFFLINE_LOCAL -> false
         }
     }.getOrDefault(false)
+
+    suspend fun getShipmentById(shipmentId: String): ShipmentEntity? = withContext(Dispatchers.IO) {
+        dao.getShipmentById(shipmentId)
+    }
+
+    suspend fun pollRemoteNotifications(userId: String, role: String): List<com.example.data.remote.RemoteNotificationDto> = withContext(Dispatchers.IO) {
+        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext emptyList<com.example.data.remote.RemoteNotificationDto>()
+        val result = mutableListOf<com.example.data.remote.RemoteNotificationDto>()
+        runCatching {
+            val key = BuildConfig.SUPABASE_ANON_KEY
+            val resp = supabaseApi.fetchUnreadNotifications(key, "Bearer $key")
+            if (resp.isSuccessful) {
+                val list = resp.body().orEmpty()
+                for (notif in list) {
+                    val isForMe = (notif.userId != null && notif.userId == userId) ||
+                                  (notif.targetRole != null && notif.targetRole.equals(role, ignoreCase = true)) ||
+                                  (role == "admin" && (notif.type == "milestone" || notif.type == "sos")) ||
+                                  (role == "driver" && notif.type == "dispatch")
+                    if (isForMe) {
+                        result.add(notif)
+                        notif.id?.let { nid ->
+                            supabaseApi.markNotificationRead(
+                                apiKey = key,
+                                bearer = "Bearer $key",
+                                idFilter = "eq.$nid",
+                                patch = mapOf("read" to true),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        result
+    }
+
+    suspend fun pullRemoteUsers(): Unit = withContext(Dispatchers.IO) {
+        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext
+        runCatching {
+            val key = BuildConfig.SUPABASE_ANON_KEY
+            val resp = supabaseApi.fetchUsers(key, "Bearer $key")
+            if (resp.isSuccessful) {
+                val list = resp.body().orEmpty()
+                for (u in list) {
+                    val existing = dao.getUserById(u.id)
+                    val mappedStatus = when (u.status.lowercase()) {
+                        "pending_verification", "pending" -> "pending"
+                        "suspended", "blocked" -> "blocked"
+                        "active", "approved" -> "available"
+                        else -> u.status
+                    }
+                    if (existing != null) {
+                        dao.updateUser(
+                            existing.copy(
+                                name = u.name,
+                                phone = u.phone,
+                                email = u.email,
+                                vehiclePlate = u.plate ?: existing.vehiclePlate,
+                                licenseNumber = u.license ?: existing.licenseNumber,
+                                status = mappedStatus,
+                            )
+                        )
+                    } else {
+                        dao.upsertUser(
+                            UserEntity(
+                                id = u.id,
+                                role = if (u.role == "super_admin" || u.role == "dispatcher") "admin" else u.role,
+                                name = u.name,
+                                phone = u.phone,
+                                email = u.email,
+                                pinHash = "123456",
+                                vehiclePlate = u.plate.orEmpty(),
+                                licenseNumber = u.license.orEmpty(),
+                                status = mappedStatus,
+                                online = true,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

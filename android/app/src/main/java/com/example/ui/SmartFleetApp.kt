@@ -289,8 +289,18 @@ private fun DriverShell(
 ) {
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
-    val driver = state.currentUser ?: return
+        val driver = state.currentUser ?: return
     var selectedTab by remember { mutableIntStateOf(0) }
+
+    // Auto-activate GPS tracking for active assignments
+    LaunchedEffect(state.currentUser?.id, state.shipments) {
+        val active = state.shipments.firstOrNull {
+            it.driverId == driver.id && it.status in listOf("assigned", "accepted", "loading", "transit", "arriving")
+        }
+        if (active != null) {
+            onStartGps(active.id)
+        }
+    }
 
     val tabs = listOf(
         NavTabItem(strings.tabTrip, Icons.Filled.LocalShipping, "nav_driver_trip"),
