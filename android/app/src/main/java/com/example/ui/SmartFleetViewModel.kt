@@ -151,8 +151,8 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         prefsRepository.setOfflineMode(enabled)
     }
 
-    fun login(phone: String, pin: String, onResult: (UserEntity?) -> Unit) = viewModelScope.launch {
-        val user = repository.authenticate(phone, pin)
+    fun login(identifier: String, password: String, onResult: (UserEntity?) -> Unit) = viewModelScope.launch {
+        val user = repository.authenticate(identifier, password)
         if (user != null) {
             prefsRepository.setLoggedInUserId(user.id)
         }
@@ -164,10 +164,10 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         phone: String,
         vehiclePlate: String,
         licenseNumber: String,
-        pin: String,
+        password: String,
         onRegistered: (UserEntity) -> Unit,
     ) = viewModelScope.launch {
-        val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, pin)
+        val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, password)
         prefsRepository.setLoggedInUserId(created.id)
         onRegistered(created)
     }

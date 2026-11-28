@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.HourglassTop
@@ -305,16 +306,17 @@ fun OnboardingScreen(
 fun LoginScreen(
     language: AppLanguage,
     onToggleLanguage: () -> Unit,
-    onLogin: (phone: String, pin: String, onError: (String) -> Unit) -> Unit,
+    onLogin: (identifier: String, password: String, onError: (String) -> Unit) -> Unit,
     onGoToRegister: () -> Unit,
 ) {
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
     var selectedRole by remember { mutableStateOf("driver") }
-    var phone by remember { mutableStateOf("9847012345") }
-    var pin by remember { mutableStateOf("1234") }
-    var showPin by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -329,11 +331,11 @@ fun LoginScreen(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Top Bar: Clean SmartFleet branding
+            // Top Bar: Clean SmartFleet branding & Language toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -344,7 +346,7 @@ fun LoginScreen(
                         painter = painterResource(R.drawable.ic_smartfleet_logo),
                         contentDescription = "SmartFleet",
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(8.dp)),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -369,9 +371,9 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // Role Segmented Tabs (36.dp height)
+            // Role Segmented Tabs (Driver / Admin)
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = colors.surfaceElevated,
@@ -381,7 +383,7 @@ fun LoginScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(2.dp),
+                        .padding(3.dp),
                 ) {
                     val isDriver = selectedRole == "driver"
                     Box(
@@ -391,11 +393,9 @@ fun LoginScreen(
                             .background(if (isDriver) colors.brand else colors.surfaceElevated)
                             .clickable {
                                 selectedRole = "driver"
-                                phone = "9847012345"
-                                pin = "1234"
                                 errorMsg = null
                             }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -412,11 +412,9 @@ fun LoginScreen(
                             .background(if (!isDriver) colors.brand else colors.surfaceElevated)
                             .clickable {
                                 selectedRole = "admin"
-                                phone = "9446000001"
-                                pin = "1234"
                                 errorMsg = null
                             }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -429,7 +427,7 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
 
             // Main Login Card
             VahanGroupedCard {
@@ -439,54 +437,83 @@ fun LoginScreen(
                     color = colors.text,
                     fontWeight = FontWeight.Bold,
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (selectedRole == "driver") "Enter your registered phone and password" else "Enter admin email and password",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(12.dp))
+
+                if (selectedRole == "driver") {
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = {
+                            phone = it.filter(Char::isDigit).take(10)
+                            errorMsg = null
+                        },
+                        label = { Text(strings.phoneLabel, style = MaterialTheme.typography.bodySmall) },
+                        placeholder = { Text("9876543210", style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_phone_input"),
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it.trim()
+                            errorMsg = null
+                        },
+                        label = { Text("Email Address", style = MaterialTheme.typography.bodySmall) },
+                        placeholder = { Text("admin@example.com", style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_email_input"),
+                    )
+                }
+
                 Spacer(Modifier.height(10.dp))
 
                 OutlinedTextField(
-                    value = phone,
+                    value = password,
                     onValueChange = {
-                        phone = it.filter(Char::isDigit).take(10)
+                        password = it
                         errorMsg = null
                     },
-                    label = { Text(strings.phoneLabel, style = MaterialTheme.typography.bodySmall) },
-                    leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("login_phone_input"),
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        pin = it.filter(Char::isDigit).take(4)
-                        errorMsg = null
-                    },
-                    label = { Text(strings.pinLabel, style = MaterialTheme.typography.bodySmall) },
+                    label = { Text("Password", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
-                        IconButton(onClick = { showPin = !showPin }) {
+                        IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
-                                if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = "Toggle PIN",
+                                if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "Toggle Password",
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                     },
-                    visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("login_pin_input"),
+                        .testTag("login_password_input"),
                 )
 
                 if (errorMsg != null) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = errorMsg!!,
                         style = MaterialTheme.typography.bodySmall,
@@ -495,70 +522,31 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
                 VahanButton(
                     text = strings.btnSignIn,
                     tag = "login_submit_button",
                     onClick = {
-                        if (phone.length < 10 || pin.length != 4) {
-                            errorMsg = strings.requiredFieldsError
+                        if (selectedRole == "driver") {
+                            if (phone.length < 10 || password.isBlank()) {
+                                errorMsg = "Please enter 10-digit phone and password"
+                            } else {
+                                onLogin(phone, password) { err -> errorMsg = err }
+                            }
                         } else {
-                            onLogin(phone, pin) { err -> errorMsg = err }
+                            if (email.isBlank() || password.isBlank()) {
+                                errorMsg = "Please enter email and password"
+                            } else {
+                                onLogin(email, password) { err -> errorMsg = err }
+                            }
                         }
                     },
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Inline Demo Chips (Clean, minimal, no huge outer card!)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Demo: ",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.width(4.dp))
-                if (selectedRole == "driver") {
-                    AssistChip(
-                        onClick = {
-                            phone = "9847012345"
-                            pin = "1234"
-                            errorMsg = null
-                        },
-                        modifier = Modifier.testTag("demo_driver_chip"),
-                        label = { Text(strings.demoDriverChip, style = MaterialTheme.typography.labelSmall) },
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    AssistChip(
-                        onClick = {
-                            phone = "9744045678"
-                            pin = "1234"
-                            errorMsg = null
-                        },
-                        modifier = Modifier.testTag("demo_pending_chip"),
-                        label = { Text("Pending", style = MaterialTheme.typography.labelSmall) },
-                    )
-                } else {
-                    AssistChip(
-                        onClick = {
-                            phone = "9446000001"
-                            pin = "1234"
-                            errorMsg = null
-                        },
-                        modifier = Modifier.testTag("demo_admin_chip"),
-                        label = { Text(strings.demoAdminChip, style = MaterialTheme.typography.labelSmall) },
-                    )
-                }
-            }
-
             if (selectedRole == "driver") {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 TextButton(
                     onClick = onGoToRegister,
                     modifier = Modifier
@@ -579,7 +567,7 @@ fun LoginScreen(
 
 @Composable
 fun RegisterDriverScreen(
-    onRegister: (name: String, phone: String, plate: String, license: String, pin: String) -> Unit,
+    onRegister: (name: String, phone: String, plate: String, license: String, password: String) -> Unit,
     onBackToLogin: () -> Unit,
 ) {
     val colors = LocalVahanColors.current
@@ -589,7 +577,8 @@ fun RegisterDriverScreen(
     var phone by remember { mutableStateOf("") }
     var plate by remember { mutableStateOf("") }
     var license by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -604,11 +593,10 @@ fun RegisterDriverScreen(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Top Bar: Clean SmartFleet branding
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
@@ -618,7 +606,7 @@ fun RegisterDriverScreen(
                     painter = painterResource(R.drawable.ic_smartfleet_logo),
                     contentDescription = "SmartFleet",
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(RoundedCornerShape(8.dp)),
                 )
                 Spacer(Modifier.width(10.dp))
@@ -679,6 +667,7 @@ fun RegisterDriverScreen(
                     value = plate,
                     onValueChange = { plate = it.uppercase(); errorMsg = null },
                     label = { Text(strings.vehiclePlateLabel, style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("KL-07-CD-5678", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.DirectionsBus, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
@@ -692,6 +681,7 @@ fun RegisterDriverScreen(
                     value = license,
                     onValueChange = { license = it.uppercase(); errorMsg = null },
                     label = { Text(strings.licenseLabel, style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("DL-KL07-202200192", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Badge, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
@@ -702,18 +692,27 @@ fun RegisterDriverScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it.filter(Char::isDigit).take(4); errorMsg = null },
-                    label = { Text(strings.pinLabel, style = MaterialTheme.typography.bodySmall) },
+                    value = password,
+                    onValueChange = { password = it; errorMsg = null },
+                    label = { Text("Password", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    visualTransformation = PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "Toggle Password",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("register_pin_input"),
+                        .testTag("register_password_input"),
                 )
 
                 if (errorMsg != null) {
@@ -731,27 +730,24 @@ fun RegisterDriverScreen(
                     text = strings.btnSubmitRegistration,
                     tag = "register_submit_button",
                     onClick = {
-                        if (name.isBlank() || phone.length < 10 || plate.isBlank() || pin.length != 4) {
-                            errorMsg = strings.requiredFieldsError
+                        if (name.isBlank() || phone.length < 10 || plate.isBlank() || password.isBlank()) {
+                            errorMsg = "Please fill in all required fields"
                         } else {
-                            onRegister(name, phone, plate, license, pin)
+                            onRegister(name, phone, plate, license, password)
                         }
                     },
                 )
-            }
-
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                onClick = onBackToLogin,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .testTag("register_back_login_button"),
-            ) {
-                Text(
-                    strings.btnBackToLogin,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = onBackToLogin,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        strings.btnBackToLogin,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary,
+                    )
+                }
             }
         }
     }

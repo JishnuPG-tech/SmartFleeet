@@ -80,7 +80,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const url = new URL(req.url);
-  // Normalize path by stripping prefix e.g. /functions/v1/api, /api/v1, or /api
   let path = url.pathname
     .replace(/^\/functions\/v1\/api/, "")
     .replace(/^\/functions\/v1/, "")
@@ -100,7 +99,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 2. ADMIN LOGIN (supports /auth/login and /auth/admin/login)
+    // 2. ADMIN LOGIN (Email & Password)
     if (req.method === "POST" && (path === "/auth/login" || path === "/auth/admin/login")) {
       const body = await req.json();
       const { email, password } = body;
@@ -156,11 +155,12 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 3. DRIVER LOGIN (supports /auth/driver/login-pin and /auth/driver/login)
-    if (req.method === "POST" && (path === "/auth/driver/login-pin" || path === "/auth/driver/login")) {
+    // 3. DRIVER LOGIN (Phone & Password)
+    if (req.method === "POST" && (path === "/auth/driver/login" || path === "/auth/driver/login-pin")) {
       const body = await req.json();
-      const { phone, pin, deviceModel, fcmToken } = body;
-      if (!phone || !pin) return errorResponse("Phone and PIN required", 400);
+      const { phone, password, pin, deviceModel, fcmToken } = body;
+      const pwd = password || pin;
+      if (!phone || !pwd) return errorResponse("Phone and password required", 400);
 
       const cleanPhone = phone.trim();
       const { data: user, error } = await supabase
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
         .eq("role", "driver")
         .single();
 
-      if (error || !user) return errorResponse("Driver not found. Please check number or register.", 401);
+      if (error || !user) return errorResponse("Driver not found. Please check phone number or register.", 401);
 
       if (user.status === "pending_verification") {
         return errorResponse("Your registration is pending approval by admin / അഡ്മിൻ്റെ അനുമതിക്കായി കാത്തിരിക്കുന്നു", 403);
@@ -180,13 +180,15 @@ Deno.serve(async (req: Request) => {
       }
 
       let match = false;
-      if (user.pin_hash === pin) {
+      if (user.password_hash === pwd || user.pin_hash === pwd) {
         match = true;
+      } else if (user.password_hash) {
+        match = await hasher.compare(pwd, user.password_hash).catch(() => false);
       } else if (user.pin_hash) {
-        match = await hasher.compare(pin, user.pin_hash).catch(() => false);
+        match = await hasher.compare(pwd, user.pin_hash).catch(() => false);
       }
 
-      if (!match) return errorResponse("Invalid 4-digit PIN / തെറ്റായ പിൻ", 401);
+      if (!match) return errorResponse("Invalid password / തെറ്റായ പാസ്‌വേഡ്", 401);
 
       await supabase
         .from("users")
@@ -224,13 +226,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 4. DRIVER SELF-REGISTRATION
+    // 4. DRIVER SELF-REGISTRATION (With Password)
     if (req.method === "POST" && path === "/auth/driver/register") {
       const body = await req.json();
-      const { fullName, phone, pin, vehicleReg = "", licenceNo = "" } = body;
+      const { fullName, phone, password, pin, vehicleReg = "", licenceNo = "" } = body;
+      const pwd = password || pin;
 
-      if (!fullName || !phone || !pin) {
-        return errorResponse("Full name, phone, and 4-digit PIN are required", 400);
+      if (!fullName || !phone || !pwd) {
+        return errorResponse("Full name, phone, and password are required", 400);
       }
 
       const cleanPhone = phone.trim();
@@ -244,7 +247,7 @@ Deno.serve(async (req: Request) => {
         return errorResponse("A driver with this phone number is already registered.", 409);
       }
 
-      const pinHash = await hasher.hash(pin, 10);
+      const passHash = await hasher.hash(pwd, 10);
       const userId = crypto.randomUUID();
 
       const { error: userError } = await supabase.from("users").insert({
@@ -252,7 +255,8 @@ Deno.serve(async (req: Request) => {
         phone: cleanPhone,
         name: fullName.trim(),
         role: "driver",
-        pin_hash: pinHash,
+        password_hash: passHash,
+        pin_hash: pwd,
         status: "pending_verification",
         plate: vehicleReg.toUpperCase().trim(),
         license: licenceNo.toUpperCase().trim(),

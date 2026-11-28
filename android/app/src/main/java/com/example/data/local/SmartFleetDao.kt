@@ -19,6 +19,9 @@ interface SmartFleetDao {
     @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
     suspend fun getUserById(id: String): UserEntity?
 
+    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun getUserByEmail(email: String): UserEntity?
+
     @Query("SELECT * FROM users WHERE phone = :phone LIMIT 1")
     suspend fun getUserByPhone(phone: String): UserEntity?
 
@@ -101,4 +104,11 @@ interface SmartFleetDao {
 
     @Query("UPDATE operational_alerts SET isResolved = 1 WHERE id = :alertId")
     suspend fun resolveAlert(alertId: String)
+
+    @Query("DELETE FROM users WHERE id IN ('a1','d1','d2','d3','d4')")
+    suspend fun deleteLegacyDemoUsers()
+
+    @Query("DELETE FROM shipments WHERE id LIKE 'TRIP-%'")
+    suspend fun deleteLegacyDemoShipments()
+
 }

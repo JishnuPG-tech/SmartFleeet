@@ -204,10 +204,10 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = Icons.Filled.Business,
                             label = "Company",
-                            trailingText = user?.company?.ifBlank { "Menon Freight" } ?: "Menon Freight",
+                            trailingText = user?.company?.ifBlank { "SmartFleet Global" } ?: "SmartFleet Global",
                             showChevron = true,
                             onClick = {
-                                editCompany = user?.company?.ifBlank { "Menon Freight" } ?: "Menon Freight"
+                                editCompany = user?.company?.ifBlank { "SmartFleet Global" } ?: "SmartFleet Global"
                                 showVehicleCompanyDialog = true
                             },
                         )
@@ -219,7 +219,7 @@ fun SettingsScreen(
                         trailingText = user?.phone?.let { "+91 $it" } ?: "+91 9446000001",
                         showChevron = true,
                         onClick = {
-                            editPhone = user?.phone ?: "9446000001"
+                            editPhone = user?.phone ?: "9847012345"
                             showPhoneDialog = true
                         },
                     )

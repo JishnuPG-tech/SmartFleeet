@@ -50,17 +50,66 @@ class SmartFleetRepository(
     val alertsFlow: Flow<List<AlertEntity>> = dao.observeAlerts()
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
+        dao.deleteLegacyDemoUsers()
+        dao.deleteLegacyDemoShipments()
         SmartFleetSeedData.seedIfEmpty(dao)
+        pullRemoteShipments()
     }
 
-    suspend fun authenticate(phoneInput: String, pinInput: String): UserEntity? = withContext(Dispatchers.IO) {
-        val cleanPhone = phoneInput.filter(Char::isDigit).takeLast(10)
-        val cleanPin = pinInput.filter(Char::isDigit)
-        if (cleanPhone.length < 10 || cleanPin.length != 4) return@withContext null
+    suspend fun authenticate(identifierInput: String, passwordInput: String): UserEntity? = withContext(Dispatchers.IO) {
+        val cleanIdentifier = identifierInput.trim()
+        val cleanPassword = passwordInput.trim()
+        if (cleanIdentifier.isEmpty() || cleanPassword.isEmpty()) return@withContext null
 
-        val user = dao.getUserByPhone(cleanPhone) ?: return@withContext null
-        val expectedHash = PinHasher.hash(cleanPhone, cleanPin)
-        if (user.pinHash == expectedHash && user.status != "blocked") {
+        val isEmail = cleanIdentifier.contains("@")
+        val edgeApi = RemoteClientFactory.createEdgeApi()
+
+        // 1. Try Remote Edge Function API
+        if (edgeApi != null) {
+            val resp = runCatching {
+                if (isEmail) {
+                    edgeApi.adminLogin(com.example.data.remote.RemoteLoginRequest(email = cleanIdentifier, password = cleanPassword))
+                } else {
+                    val cleanPhone = cleanIdentifier.filter(Char::isDigit).takeLast(10)
+                    edgeApi.driverLogin(com.example.data.remote.RemoteLoginRequest(phone = cleanPhone, password = cleanPassword))
+                }
+            }.getOrNull()
+
+            if (resp != null && resp.isSuccessful) {
+                val u = resp.body()?.user
+                if (u != null) {
+                    val mapped = UserEntity(
+                        id = u.id,
+                        role = if (u.role == "super_admin" || u.role == "dispatcher") "admin" else u.role,
+                        name = u.name,
+                        phone = u.phone,
+                        email = u.email,
+                        pinHash = cleanPassword,
+                        company = if (isEmail) "SmartFleet Global" else "",
+                        hub = if (isEmail) "Cochin Marine Terminal Hub, Kochi" else "",
+                        vehiclePlate = u.plate.orEmpty(),
+                        licenseNumber = u.license.orEmpty(),
+                        status = "active",
+                        online = true,
+                    )
+                    dao.upsertUser(mapped)
+                    return@withContext mapped
+                }
+            }
+        }
+
+        // 2. Local database fallback
+        val cleanPhone = cleanIdentifier.filter(Char::isDigit).takeLast(10)
+        val user = (if (isEmail) {
+            dao.getUserByEmail(cleanIdentifier.lowercase())
+        } else if (cleanPhone.isNotEmpty()) {
+            dao.getUserByPhone(cleanPhone)
+        } else {
+            null
+        }) ?: return@withContext null
+
+        val expectedHash = PinHasher.hash(user.phone, cleanPassword)
+        if ((user.pinHash == expectedHash || user.pinHash == cleanPassword) && user.status != "blocked") {
             user
         } else {
             null
@@ -76,15 +125,30 @@ class SmartFleetRepository(
         phone: String,
         vehiclePlate: String,
         licenseNumber: String,
-        pin: String,
+        password: String,
     ): UserEntity = withContext(Dispatchers.IO) {
         val cleanPhone = phone.filter(Char::isDigit).takeLast(10)
+        val edgeApi = RemoteClientFactory.createEdgeApi()
+        if (edgeApi != null) {
+            runCatching {
+                edgeApi.registerDriver(
+                    com.example.data.remote.RemoteRegisterDriverRequest(
+                        fullName = name.trim(),
+                        phone = cleanPhone,
+                        password = password.trim(),
+                        vehicleReg = vehiclePlate.trim().uppercase(),
+                        licenceNo = licenseNumber.trim().uppercase(),
+                    )
+                )
+            }
+        }
+
         val newUser = UserEntity(
             id = "d_${System.currentTimeMillis()}",
             role = "driver",
             name = name.trim(),
             phone = cleanPhone,
-            pinHash = PinHasher.hash(cleanPhone, pin.filter(Char::isDigit)),
+            pinHash = PinHasher.hash(cleanPhone, password),
             vehiclePlate = vehiclePlate.trim().uppercase(),
             licenseNumber = licenseNumber.trim().uppercase(),
             status = "pending",

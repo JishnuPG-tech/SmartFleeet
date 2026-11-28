@@ -125,6 +125,58 @@ enum class SyncBackendMode {
     OFFLINE_LOCAL,
 }
 
+@JsonClass(generateAdapter = true)
+data class RemoteLoginRequest(
+    val email: String? = null,
+    val phone: String? = null,
+    val password: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteUserDto(
+    val id: String,
+    val name: String,
+    val phone: String = "",
+    val email: String = "",
+    val role: String,
+    val plate: String? = null,
+    val license: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteAuthResponse(
+    val accessToken: String? = null,
+    val user: RemoteUserDto? = null,
+    val error: Boolean? = null,
+    val message: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteRegisterDriverRequest(
+    val fullName: String,
+    val phone: String,
+    val password: String,
+    val vehicleReg: String,
+    val licenceNo: String,
+)
+
+interface SmartFleetEdgeApi {
+    @POST("auth/login")
+    suspend fun adminLogin(
+        @Body req: RemoteLoginRequest,
+    ): Response<RemoteAuthResponse>
+
+    @POST("auth/driver/login")
+    suspend fun driverLogin(
+        @Body req: RemoteLoginRequest,
+    ): Response<RemoteAuthResponse>
+
+    @POST("auth/driver/register")
+    suspend fun registerDriver(
+        @Body req: RemoteRegisterDriverRequest,
+    ): Response<RemoteAuthResponse>
+}
+
 object RemoteClientFactory {
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
@@ -154,6 +206,21 @@ object RemoteClientFactory {
             return SyncBackendMode.SUPABASE_DIRECT
         }
         return SyncBackendMode.OFFLINE_LOCAL
+    }
+
+    fun createEdgeApi(): SmartFleetEdgeApi? {
+        val supa = BuildConfig.SUPABASE_URL.trim()
+        val raw = BuildConfig.NEXTJS_API_URL.trim().ifBlank {
+            if (supa.startsWith("https://")) "$supa/functions/v1/api/" else ""
+        }
+        if (!raw.startsWith("https://")) return null
+        val baseUrl = if (raw.endsWith("/")) raw else "$raw/"
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(SmartFleetEdgeApi::class.java)
     }
 
     fun createSupabaseApi(): SupabaseRestApi? {

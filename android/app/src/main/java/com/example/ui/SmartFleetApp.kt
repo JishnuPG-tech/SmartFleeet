@@ -133,8 +133,8 @@ fun SmartFleetApp(
 
             currentUser == null && showRegister -> {
                 RegisterDriverScreen(
-                    onRegister = { name, phone, plate, license, pin ->
-                        viewModel.registerDriver(name, phone, plate, license, pin) {
+                    onRegister = { name, phone, plate, license, password ->
+                        viewModel.registerDriver(name, phone, plate, license, password) {
                             showRegister = false
                         }
                     },
@@ -146,8 +146,8 @@ fun SmartFleetApp(
                 LoginScreen(
                     language = state.preferences.language,
                     onToggleLanguage = { viewModel.toggleLanguage() },
-                    onLogin = { phone, pin, onError ->
-                        viewModel.login(phone, pin) { user ->
+                    onLogin = { identifier, password, onError ->
+                        viewModel.login(identifier, password) { user ->
                             if (user == null) {
                                 onError(strings.loginFailedError)
                             }
