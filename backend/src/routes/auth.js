@@ -1,15 +1,28 @@
 const { createToken, verifyPin } = require("../auth");
 const store = require("../store");
+const { authLimiter, getClientIp, safeCompare, sanitizeInput, recordAuditEvent } = require("../security");
 
 function authRoutes(router) {
   /**
    * POST /api/auth/login
-   * Body: { phone, pin }
+   * Body: { phone, email, pin, password }
    * Returns: { user, token }
    */
   router.post("/auth/login", async (req, res) => {
+    const ip = getClientIp(req);
+    const limitCheck = authLimiter.isLimited(ip);
+    if (limitCheck.limited) {
+      recordAuditEvent({ action: "LOGIN_RATE_LIMITED", actor: ip, status: "BLOCKED" });
+      res.setHeader("Retry-After", String(limitCheck.retryAfterSec));
+      return res.status(429).json({
+        error: "Too Many Requests",
+        message: "Too many authentication attempts from this IP. Please wait " + limitCheck.retryAfterSec + " seconds before trying again.",
+      });
+    }
+
     try {
-      const { phone, email, pin, password } = req.body || {};
+      const sanitized = sanitizeInput(req.body) || {};
+      const { phone, email, pin, password } = sanitized;
       const cred = (email || phone || "").trim();
       const secret = (password || pin || "").trim();
 
@@ -20,27 +33,39 @@ function authRoutes(router) {
         });
       }
 
+      // Input length guard
+      if (cred.length > 100 || secret.length > 100) {
+        return res.status(400).json({ error: "Bad Request", message: "Invalid credential length" });
+      }
+
       const user = cred.includes("@")
         ? await store.findUserByEmail(cred)
         : await store.findUserByPhone(cred);
 
       if (!user) {
+        recordAuditEvent({ action: "LOGIN_FAILED", actor: cred, ip, status: "USER_NOT_FOUND" });
         return res.status(401).json({
           error: "Unauthorized",
           message: "Account not registered. Please check credentials or contact fleet dispatch.",
         });
       }
 
-      const isValid = secret === user.pin_hash || verifyPin(secret, user.pin_hash);
+      // Timing-safe secret verification
+      const isPlainMatch = safeCompare(secret, user.pin_hash || "");
+      const isBcryptMatch = verifyPin ? verifyPin(secret, user.pin_hash || "") : false;
+      const isValid = isPlainMatch || isBcryptMatch;
+
       if (!isValid) {
+        recordAuditEvent({ action: "LOGIN_FAILED", actor: cred, ip, status: "INVALID_SECRET" });
         return res.status(401).json({
           error: "Unauthorized",
-          message: "Invalid PIN. Please check your 4-digit code.",
+          message: "Invalid credentials. Please check your password or 4-digit PIN.",
         });
       }
 
       // Check account status
       if (user.status === "pending_verification") {
+        recordAuditEvent({ action: "LOGIN_BLOCKED", actor: cred, ip, status: "PENDING_VERIFICATION" });
         return res.status(403).json({
           error: "Forbidden",
           message: "Account is pending verification by Fleet Admin. Please wait for dispatch approval.",
@@ -57,6 +82,8 @@ function authRoutes(router) {
 
       const token = createToken(tokenPayload);
 
+      recordAuditEvent({ action: "LOGIN_SUCCESS", actor: cred, ip, status: "SUCCESS", role: user.role });
+
       return res.status(200).json({
         success: true,
         user: {
@@ -72,7 +99,7 @@ function authRoutes(router) {
       });
     } catch (err) {
       console.error("[Auth API] Login error:", err);
-      return res.status(500).json({ error: "Internal Server Error", message: err.message });
+      return res.status(500).json({ error: "Internal Server Error", message: "Authentication processing failed" });
     }
   });
 
@@ -82,17 +109,37 @@ function authRoutes(router) {
    * Returns: { success: true, message, user }
    */
   router.post("/auth/register", async (req, res) => {
+    const ip = getClientIp(req);
+    const limitCheck = authLimiter.isLimited(ip);
+    if (limitCheck.limited) {
+      return res.status(429).json({
+        error: "Too Many Requests",
+        message: "Registration rate limit exceeded. Please wait " + limitCheck.retryAfterSec + " seconds.",
+      });
+    }
+
     try {
-      const { name, phone, plate, license, pin } = req.body || {};
+      const sanitized = sanitizeInput(req.body) || {};
+      const { name, phone, plate, license, pin } = sanitized;
 
       if (!name || !phone || !pin) {
         return res.status(400).json({
           error: "Bad Request",
-          message: "Name, phone, and pin are required for registration",
+          message: "Name, phone, and PIN are required for registration",
         });
       }
 
-      const existing = await store.findUserByPhone(phone);
+      // Strict validation schemas
+      const cleanPhone = String(phone).replace(/\D/g, "");
+      if (cleanPhone.length < 10 || cleanPhone.length > 13) {
+        return res.status(400).json({ error: "Bad Request", message: "Valid 10-digit phone number is required" });
+      }
+
+      if (name.length < 2 || name.length > 60) {
+        return res.status(400).json({ error: "Bad Request", message: "Name must be between 2 and 60 characters" });
+      }
+
+      const existing = await store.findUserByPhone(cleanPhone);
       if (existing) {
         return res.status(409).json({
           error: "Conflict",
@@ -101,18 +148,20 @@ function authRoutes(router) {
       }
 
       const newUser = await store.createUser({
-        name,
-        phone,
-        plate,
-        license,
-        pin,
+        name: name.trim(),
+        phone: cleanPhone,
+        plate: (plate || "").trim().toUpperCase(),
+        license: (license || "").trim().toUpperCase(),
+        pin: pin.trim(),
         role: "driver",
         status: "pending_verification",
       });
 
+      recordAuditEvent({ action: "DRIVER_REGISTERED", actor: cleanPhone, ip, status: "PENDING" });
+
       return res.status(201).json({
         success: true,
-        message: "Driver self-registration submitted. Fleet Admin verification pending.",
+        message: "Driver registration submitted. Fleet Admin verification pending.",
         user: {
           id: newUser.id,
           name: newUser.name,
@@ -124,7 +173,7 @@ function authRoutes(router) {
       });
     } catch (err) {
       console.error("[Auth API] Register error:", err);
-      return res.status(500).json({ error: "Internal Server Error", message: err.message });
+      return res.status(500).json({ error: "Internal Server Error", message: "Registration processing failed" });
     }
   });
 }
