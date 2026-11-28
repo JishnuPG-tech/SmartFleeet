@@ -12,12 +12,12 @@ import com.example.data.local.SmartFleetDao
 import com.example.data.local.SmartFleetSeedData
 import com.example.data.local.TelemetryLogEntity
 import com.example.data.local.UserEntity
-import com.example.data.remote.RemoteAlertPayload
 import com.example.data.remote.RemoteClientFactory
+import com.example.data.remote.RemoteLocationPingPayload
+import com.example.data.remote.RemoteNotificationPayload
 import com.example.data.remote.RemotePodPayload
-import com.example.data.remote.RemoteTelemetryPayload
-import com.example.data.remote.RemoteTripDto
-import com.example.data.remote.RemoteTripStatusPatch
+import com.example.data.remote.RemoteShipmentDto
+import com.example.data.remote.RemoteShipmentStatusPatch
 import com.example.data.remote.SyncBackendMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +40,6 @@ data class SyncSummary(
 class SmartFleetRepository(
     private val dao: SmartFleetDao,
 ) {
-    private val nextJsApi = RemoteClientFactory.createNextJsApi()
     private val supabaseApi = RemoteClientFactory.createSupabaseApi()
     val backendMode: SyncBackendMode = RemoteClientFactory.detectBackendMode()
 
@@ -407,13 +406,12 @@ class SmartFleetRepository(
         )
         if (!offlineForced) {
             pushTelemetryRemote(
-                RemoteTelemetryPayload(
-                    truckPlate = plate,
-                    tripId = shipmentId,
-                    latitude = lat,
-                    longitude = lng,
+                RemoteLocationPingPayload(
+                    shipmentId = shipmentId,
+                    lat = lat,
+                    lng = lng,
                     speedKmh = speedKmh,
-                    heading = heading,
+                    bearing = heading,
                 ),
             )
         }
@@ -452,12 +450,11 @@ class SmartFleetRepository(
         }
         if (!offlineForced) {
             pushAlertRemote(
-                RemoteAlertPayload(
-                    truckPlate = alert.truckPlate,
-                    tripId = alert.shipmentId,
-                    severity = alert.severity,
+                RemoteNotificationPayload(
+                    shipmentId = alert.shipmentId ?: "system",
                     title = alert.title,
-                    description = alert.description,
+                    message = alert.description,
+                    type = "sos",
                 ),
             )
         }
@@ -492,13 +489,12 @@ class SmartFleetRepository(
         val syncedIds = mutableListOf<Long>()
         for (item in telemetry) {
             val ok = pushTelemetryRemote(
-                RemoteTelemetryPayload(
-                    truckPlate = item.truckPlate,
-                    tripId = item.shipmentId,
-                    latitude = item.latitude,
-                    longitude = item.longitude,
+                RemoteLocationPingPayload(
+                    shipmentId = item.shipmentId,
+                    lat = item.latitude,
+                    lng = item.longitude,
                     speedKmh = item.speedKmh,
-                    heading = item.heading,
+                    bearing = item.heading,
                 ),
             )
             if (ok) syncedIds.add(item.id)
@@ -508,7 +504,7 @@ class SmartFleetRepository(
             synced += syncedIds.size
         }
 
-        val label = if (backendMode == SyncBackendMode.NEXTJS_API) "Next.js API" else "Supabase"
+        val label = "Supabase Live"
         SyncSummary(
             mode = backendMode,
             syncedRecords = synced,
@@ -516,49 +512,43 @@ class SmartFleetRepository(
         )
     }
 
-    private fun ShipmentEntity.toRemoteDto() = RemoteTripDto(
+    private fun ShipmentEntity.toRemoteDto() = RemoteShipmentDto(
         id = id,
-        originCity = originCity,
-        originCode = originCode,
-        originLat = originLat,
-        originLng = originLng,
-        destCity = destCity,
-        destCode = destCode,
-        destLat = destLat,
-        destLng = destLng,
-        cargoTitle = cargoTitle,
+        origin = "${originCity} (${originCode})",
+        destination = "${destCity} (${destCode})",
+        goodsType = cargoTitle,
         weightTons = weightTons,
-        truckPlate = truckPlate,
-        driverId = driverId,
+        distanceKm = totalDistanceKm.toDouble(),
         status = status,
-        totalDistanceKm = totalDistanceKm.toDouble(),
-        distanceDoneKm = (totalDistanceKm * progress).toDouble(),
-        allowanceAmount = allowanceAmount,
-        isPaid = isPaid,
+        pickupAddress = "${originCity} Hub, Kerala",
+        dropAddress = "${destCity} Hub, Kerala",
+        assignedDriverId = driverId,
+        assignedDriverName = driverName,
+        assignedDriverPhone = null,
+        assignedVehicleReg = truckPlate,
+        currentMilestone = status,
     )
 
     private suspend fun pushShipmentToRemote(shipment: ShipmentEntity): Boolean = runCatching {
         val dto = shipment.toRemoteDto()
         when (backendMode) {
-            SyncBackendMode.NEXTJS_API -> nextJsApi?.createTrip(dto)?.isSuccessful == true
             SyncBackendMode.SUPABASE_DIRECT -> {
                 val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.upsertTrip(key, "Bearer $key", trip = dto)?.isSuccessful == true
+                supabaseApi?.upsertShipment(key, "Bearer $key", shipment = dto)?.isSuccessful == true
             }
             SyncBackendMode.OFFLINE_LOCAL -> false
         }
     }.getOrDefault(false)
 
     private suspend fun patchShipmentStatusRemote(shipment: ShipmentEntity): Boolean = runCatching {
-        val patch = RemoteTripStatusPatch(
+        val patch = RemoteShipmentStatusPatch(
             status = shipment.status,
-            distanceDoneKm = (shipment.totalDistanceKm * shipment.progress).toDouble(),
+            currentMilestone = shipment.status,
         )
         when (backendMode) {
-            SyncBackendMode.NEXTJS_API -> nextJsApi?.updateTripStatus(shipment.id, patch)?.isSuccessful == true
             SyncBackendMode.SUPABASE_DIRECT -> {
                 val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.patchTripStatus(key, "Bearer $key", "eq.${shipment.id}", patch)?.isSuccessful == true
+                supabaseApi?.patchShipmentStatus(key, "Bearer $key", "eq.${shipment.id}", patch)?.isSuccessful == true
             }
             SyncBackendMode.OFFLINE_LOCAL -> false
         }
@@ -566,14 +556,12 @@ class SmartFleetRepository(
 
     private suspend fun pushPodRemote(pod: PodRecordEntity): Boolean = runCatching {
         val payload = RemotePodPayload(
-            tripId = pod.shipmentId,
-            otpCode = pod.otpCode,
-            photoUrl = pod.photoPath,
-            signatureSvg = pod.signatureSvg,
-            recipientName = pod.recipientName,
+            shipmentId = pod.shipmentId,
+            receiverName = pod.recipientName,
+            receiverOtp = pod.otpCode,
+            signatureUrl = pod.signatureSvg,
         )
         when (backendMode) {
-            SyncBackendMode.NEXTJS_API -> nextJsApi?.submitPod(payload)?.isSuccessful == true
             SyncBackendMode.SUPABASE_DIRECT -> {
                 val key = BuildConfig.SUPABASE_ANON_KEY
                 supabaseApi?.insertPod(key, "Bearer $key", payload = payload)?.isSuccessful == true
@@ -582,23 +570,21 @@ class SmartFleetRepository(
         }
     }.getOrDefault(false)
 
-    private suspend fun pushTelemetryRemote(payload: RemoteTelemetryPayload): Boolean = runCatching {
+    private suspend fun pushTelemetryRemote(payload: RemoteLocationPingPayload): Boolean = runCatching {
         when (backendMode) {
-            SyncBackendMode.NEXTJS_API -> nextJsApi?.pushTelemetry(payload)?.isSuccessful == true
             SyncBackendMode.SUPABASE_DIRECT -> {
                 val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.insertTelemetry(key, "Bearer $key", payload)?.isSuccessful == true
+                supabaseApi?.insertLocationPing(key, "Bearer $key", payload)?.isSuccessful == true
             }
             SyncBackendMode.OFFLINE_LOCAL -> false
         }
     }.getOrDefault(false)
 
-    private suspend fun pushAlertRemote(payload: RemoteAlertPayload): Boolean = runCatching {
+    private suspend fun pushAlertRemote(payload: RemoteNotificationPayload): Boolean = runCatching {
         when (backendMode) {
-            SyncBackendMode.NEXTJS_API -> nextJsApi?.pushAlert(payload)?.isSuccessful == true
             SyncBackendMode.SUPABASE_DIRECT -> {
                 val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.insertAlert(key, "Bearer $key", payload)?.isSuccessful == true
+                supabaseApi?.insertNotification(key, "Bearer $key", payload)?.isSuccessful == true
             }
             SyncBackendMode.OFFLINE_LOCAL -> false
         }
