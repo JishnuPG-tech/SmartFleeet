@@ -32,22 +32,48 @@ object KeralaHubs {
         KeralaHub("Wayanad", "WYD", 11.6854, 76.1320),
         KeralaHub("Idukki", "IDK", 9.8494, 76.9805),
         KeralaHub("Pathanamthitta", "PTA", 9.2648, 76.7870),
+        // Major Regional Freight Gateways
+        KeralaHub("Bengaluru", "BLR", 12.9716, 77.5946),
+        KeralaHub("Coimbatore", "CJB", 11.0168, 76.9558),
+        KeralaHub("Chennai", "MAA", 13.0827, 80.2707),
+        KeralaHub("Mangaluru", "IXE", 12.9141, 74.8560),
+        KeralaHub("Madurai", "IXM", 9.9252, 78.1198),
     )
 
-    fun findByName(name: String): KeralaHub {
+    fun findByName(name: String, fallbackIndex: Int = 0): KeralaHub {
         val trimmed = name.trim()
-        return all.firstOrNull { 
+        val found = all.firstOrNull { 
             trimmed.contains(it.name, ignoreCase = true) || 
             it.name.contains(trimmed, ignoreCase = true) ||
             trimmed.equals(it.code, ignoreCase = true) ||
-            (it.code == "PKD" && (trimmed.contains("Palakkad", true) || trimmed.equals("PGT", true))) ||
-            (it.code == "KKD" && (trimmed.contains("Kozhikode", true) || trimmed.contains("Calicut", true) || trimmed.equals("CCJ", true) || trimmed.equals("CLT", true))) ||
-            (it.code == "TVM" && (trimmed.contains("Trivandrum", true) || trimmed.contains("Thiruvananthapuram", true) || trimmed.equals("TRV", true))) ||
+            (it.code == "COK" && (trimmed.contains("Cochin", true) || trimmed.contains("Ernakulam", true) || trimmed.contains("Willingdon", true) || trimmed.contains("Vallarpadam", true))) ||
+            (it.code == "PKD" && (trimmed.contains("Palakkad", true) || trimmed.contains("Palghat", true) || trimmed.equals("PGT", true) || trimmed.contains("Kinfra", true))) ||
+            (it.code == "KKD" && (trimmed.contains("Kozhikode", true) || trimmed.contains("Calicut", true) || trimmed.equals("CCJ", true) || trimmed.equals("CLT", true) || trimmed.contains("Beypore", true))) ||
+            (it.code == "TVM" && (trimmed.contains("Trivandrum", true) || trimmed.contains("Thiruvananthapuram", true) || trimmed.equals("TRV", true) || trimmed.contains("Thampanoor", true))) ||
             (it.code == "KLM" && (trimmed.contains("Kollam", true) || trimmed.contains("Quilon", true) || trimmed.equals("QLN", true))) ||
             (it.code == "ALP" && (trimmed.contains("Alappuzha", true) || trimmed.contains("Alleppey", true) || trimmed.equals("ALL", true))) ||
             (it.code == "KNR" && (trimmed.contains("Kannur", true) || trimmed.contains("Cannanore", true) || trimmed.equals("CNN", true))) ||
-            (it.code == "KGD" && (trimmed.contains("Kasaragod", true) || trimmed.equals("KGQ", true)))
-        } ?: all.first()
+            (it.code == "KGD" && (trimmed.contains("Kasaragod", true) || trimmed.equals("KGQ", true))) ||
+            (it.code == "BLR" && (trimmed.contains("Bengaluru", true) || trimmed.contains("Bangalore", true) || trimmed.contains("Whitefield", true) || trimmed.contains("Electronic City", true))) ||
+            (it.code == "CJB" && (trimmed.contains("Coimbatore", true) || trimmed.contains("Peelamedu", true) || trimmed.contains("Kovai", true))) ||
+            (it.code == "MAA" && (trimmed.contains("Chennai", true) || trimmed.contains("Madras", true) || trimmed.contains("Rajaji", true))) ||
+            (it.code == "IXE" && (trimmed.contains("Mangaluru", true) || trimmed.contains("Mangalore", true))) ||
+            (it.code == "IXM" && (trimmed.contains("Madurai", true)))
+        }
+        return found ?: all.getOrElse(fallbackIndex % all.size) { all.first() }
+    }
+
+    fun resolveCorridor(originStr: String, destStr: String): Pair<KeralaHub, KeralaHub> {
+        val origin = findByName(originStr, 0)
+        var dest = findByName(destStr, 1)
+        if (origin.code == dest.code) {
+            dest = if (origin.code == "COK") {
+                all.first { it.code == "KKD" }
+            } else {
+                all.first { it.code == "COK" }
+            }
+        }
+        return Pair(origin, dest)
     }
 
     fun calculateRoadDistanceKm(

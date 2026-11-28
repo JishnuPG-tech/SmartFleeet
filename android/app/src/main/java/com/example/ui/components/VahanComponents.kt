@@ -220,16 +220,16 @@ fun VahanMetricTile(
         border = BorderStroke(1.dp, colors.divider),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(5.dp)
                         .clip(CircleShape)
                         .background(accent),
                 )
@@ -237,9 +237,9 @@ fun VahanMetricTile(
                 Text(
                     text = if (isMl) label else label.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (isMl) 10.sp else 9.5.sp,
+                        fontSize = if (isMl) 8.5.sp else 8.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = if (isMl) 0.sp else 0.2.sp,
+                        letterSpacing = (-0.3).sp,
                     ),
                     color = colors.textSecondary,
                     maxLines = 1,

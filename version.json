@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "releaseNotes": "Direct Google Maps APK live tracking and navigation with zero paid APIs, KKD hub code correction, and WebView intent fix.",
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "releaseNotes": "Native GPS Radar live telemetry, zero paid Google Maps API tracking, resolved corridor hubs, non-truncating KPI stat tiles, and seamless in-app OTA updates.",
   "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/latest/download/smartfleet-vahan-release.apk"
 }

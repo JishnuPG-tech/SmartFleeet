@@ -434,8 +434,10 @@ private fun DriverShipmentCard(
                 }
             }
         }
-        val resolvedOrigin = KeralaHubs.findByName(shipment.originCity.ifBlank { shipment.originCode })
-        val resolvedDest = KeralaHubs.findByName(shipment.destCity.ifBlank { shipment.destCode })
+        val (resolvedOrigin, resolvedDest) = KeralaHubs.resolveCorridor(
+            shipment.originCity.ifBlank { shipment.originCode },
+            shipment.destCity.ifBlank { shipment.destCode }
+        )
         KeralaRouteCorridor(
             originCode = resolvedOrigin.code,
             originCity = resolvedOrigin.name,

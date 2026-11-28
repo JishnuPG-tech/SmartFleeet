@@ -128,13 +128,30 @@ object OtaUpdateManager {
                 return@withContext
             }
 
-            val url = URL(info.apkUrl)
-            val connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 30000
-                instanceFollowRedirects = true
+            var currentUrl = info.apkUrl
+            var connection: HttpURLConnection
+            var redirects = 0
+            while (true) {
+                val u = URL(currentUrl)
+                connection = (u.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "SmartFleet-OTA/1.0")
+                }
+                connection.connect()
+                val code = connection.responseCode
+                if (code in listOf(HttpURLConnection.HTTP_MOVED_PERM, HttpURLConnection.HTTP_MOVED_TEMP, HttpURLConnection.HTTP_SEE_OTHER, 307, 308)) {
+                    val location = connection.getHeaderField("Location")
+                    if (!location.isNullOrBlank() && redirects < 5) {
+                        currentUrl = location
+                        redirects++
+                        connection.disconnect()
+                        continue
+                    }
+                }
+                break
             }
-            connection.connect()
 
             val totalBytes = connection.contentLengthLong
             var downloadedBytes = 0L

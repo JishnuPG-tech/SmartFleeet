@@ -218,11 +218,15 @@ fun AdminShipmentsScreen(
                             .clickable { onSelectShipment(shipment.id) }
                             .testTag("admin_shipment_card_${shipment.id}"),
                     ) {
+                        val (listOrigin, listDest) = KeralaHubs.resolveCorridor(
+                            shipment.originCity.ifBlank { shipment.originCode },
+                            shipment.destCity.ifBlank { shipment.destCode }
+                        )
                         KeralaRouteCorridor(
-                            originCode = shipment.originCode,
-                            originCity = shipment.originCity,
-                            destCode = shipment.destCode,
-                            destCity = shipment.destCity,
+                            originCode = listOrigin.code,
+                            originCity = listOrigin.name,
+                            destCode = listDest.code,
+                            destCity = listDest.name,
                             progress = shipment.progress,
                             distanceKm = shipment.totalDistanceKm,
                         )
@@ -323,6 +327,11 @@ fun AdminShipmentDetailScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                val (resolvedOrigin, resolvedDest) = KeralaHubs.resolveCorridor(
+                    shipment.originCity.ifBlank { shipment.originCode },
+                    shipment.destCity.ifBlank { shipment.destCode }
+                )
+
                 // 1. Route Corridor Card
                 VahanGroupedCard(
                     title = displayDriver,
@@ -339,8 +348,6 @@ fun AdminShipmentDetailScreen(
                         }
                     },
                 ) {
-                    val resolvedOrigin = KeralaHubs.findByName(shipment.originCity.ifBlank { shipment.originCode })
-                    val resolvedDest = KeralaHubs.findByName(shipment.destCity.ifBlank { shipment.destCode })
                     KeralaRouteCorridor(
                         originCode = resolvedOrigin.code,
                         originCity = resolvedOrigin.name,
@@ -397,16 +404,16 @@ fun AdminShipmentDetailScreen(
 
                 // 2. Standalone Google Map & Directions Card (Matching Image 2)
                 SmartFleetMapView(
-                    originCity = shipment.originCity,
-                    originLat = shipment.originLat,
-                    originLng = shipment.originLng,
-                    destCity = shipment.destCity,
-                    destLat = shipment.destLat,
-                    destLng = shipment.destLng,
+                    originCity = resolvedOrigin.name,
+                    originLat = resolvedOrigin.lat,
+                    originLng = resolvedOrigin.lng,
+                    destCity = resolvedDest.name,
+                    destLat = resolvedDest.lat,
+                    destLng = resolvedDest.lng,
                     currentLat = shipment.lastLat,
                     currentLng = shipment.lastLng,
                     receiverName = shipment.receiverName,
-                    dropAddress = "${shipment.destCity} Terminal, Kerala",
+                    dropAddress = "${resolvedDest.name} Terminal, Kerala",
                     status = shipment.status,
                 )
 
