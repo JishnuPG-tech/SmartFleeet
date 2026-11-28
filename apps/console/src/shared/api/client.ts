@@ -11,6 +11,7 @@ import {
   ShipmentStatus,
   DriverStatus,
   CITY_NAMES,
+  HubLocation,
 } from './types';
 import {
   INITIAL_DRIVERS,
@@ -86,7 +87,86 @@ function extractCity(address: string, fallback: string): string {
 }
 
 class FleetStore {
-  drivers: Driver[] = [...INITIAL_DRIVERS];
+  drivers: Driver[] = [
+    {
+      id: "DRV-001",
+      name: "Jishnu",
+      phone: "+91 98765 43210",
+      dlNo: "DL-KL07-202400999",
+      status: "Available",
+      vehicle: "KL-07-CD-5678",
+      dlExpiry: "2030-12-31",
+      currentLocation: [76.27, 9.93],
+      totalTrips: 0,
+      onTimeRate: 100,
+    },
+  ];
+
+  hubs: HubLocation[] = (() => {
+    try {
+      const saved = localStorage.getItem("sf_custom_hubs");
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+    return [
+      { id: "HUB-COK", name: "Kochi", nameMl: "കൊച്ചി", code: "COK", state: "Kerala", lat: 9.9312, lng: 76.2673, isActive: true },
+      { id: "HUB-KKD", name: "Kozhikode", nameMl: "കോഴിക്കോട്", code: "KKD", state: "Kerala", lat: 11.2588, lng: 75.7804, isActive: true },
+      { id: "HUB-TVM", name: "Thiruvananthapuram", nameMl: "തിരുവനന്തപുരം", code: "TVM", state: "Kerala", lat: 8.5241, lng: 76.9366, isActive: true },
+      { id: "HUB-PKD", name: "Palakkad", nameMl: "പാലക്കാട്", code: "PKD", state: "Kerala", lat: 10.7867, lng: 76.6548, isActive: true },
+      { id: "HUB-TCR", name: "Thrissur", nameMl: "തൃശ്ശൂർ", code: "TCR", state: "Kerala", lat: 10.5276, lng: 76.2144, isActive: true },
+      { id: "HUB-KNR", name: "Kannur", nameMl: "കണ്ണൂർ", code: "KNR", state: "Kerala", lat: 11.8745, lng: 75.3704, isActive: true },
+      { id: "HUB-DEL", name: "Delhi", nameMl: "ഡൽഹി", code: "DEL", state: "Delhi", lat: 28.6139, lng: 77.2090, isActive: true },
+      { id: "HUB-ASM", name: "Assam", nameMl: "അസം", code: "ASM", state: "Assam", lat: 26.1445, lng: 91.7362, isActive: true },
+      { id: "HUB-BLR", name: "Bengaluru", nameMl: "ബെംഗളൂരു", code: "BLR", state: "Karnataka", lat: 12.9716, lng: 77.5946, isActive: true },
+      { id: "HUB-CJB", name: "Coimbatore", nameMl: "കോയമ്പത്തൂർ", code: "CJB", state: "Tamil Nadu", lat: 11.0168, lng: 76.9558, isActive: true },
+      { id: "HUB-MAA", name: "Chennai", nameMl: "ചെന്നൈ", code: "MAA", state: "Tamil Nadu", lat: 13.0827, lng: 80.2707, isActive: true },
+      { id: "HUB-BOM", name: "Mumbai", nameMl: "മുംബൈ", code: "BOM", state: "Maharashtra", lat: 19.0760, lng: 72.8777, isActive: true },
+    ];
+  })();
+
+  getHubs(): HubLocation[] {
+    return this.hubs.filter(h => h.isActive);
+  }
+
+  getAllHubs(): HubLocation[] {
+    return this.hubs;
+  }
+
+  addHub(hub: Omit<HubLocation, "id">): HubLocation {
+    const id = "HUB-" + hub.code.toUpperCase();
+    const newHub: HubLocation = {
+      ...hub,
+      id,
+      code: hub.code.toUpperCase(),
+      isActive: true,
+      updatedAt: new Date().toISOString(),
+    };
+    this.hubs = [newHub, ...this.hubs.filter(h => h.id !== id)];
+    try {
+      localStorage.setItem("sf_custom_hubs", JSON.stringify(this.hubs));
+    } catch (_) {}
+    this.notify();
+    return newHub;
+  }
+
+  updateHub(id: string, updates: Partial<HubLocation>): HubLocation | null {
+    const idx = this.hubs.findIndex(h => h.id === id);
+    if (idx === -1) return null;
+    this.hubs[idx] = { ...this.hubs[idx], ...updates, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem("sf_custom_hubs", JSON.stringify(this.hubs));
+    } catch (_) {}
+    this.notify();
+    return this.hubs[idx];
+  }
+
+  deleteHub(id: string): void {
+    this.hubs = this.hubs.filter(h => h.id !== id);
+    try {
+      localStorage.setItem("sf_custom_hubs", JSON.stringify(this.hubs));
+    } catch (_) {}
+    this.notify();
+  }
+
   vehicles: Vehicle[] = [...INITIAL_VEHICLES];
   shipments: Shipment[] = [...INITIAL_SHIPMENTS];
   alerts: FleetAlert[] = [...INITIAL_ALERTS];

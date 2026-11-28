@@ -15,20 +15,20 @@
 }
 
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f7f8fa;
-  --border: #e8eaee;
-  --border-2: #d9dce3;
-  --text: #111318;
-  --text-2: #4b5160;
-  --muted: #8a90a0;
-  --grid: #eef0f3;
+  --bg: #161815;
+  --surface: #1F211E;
+  --surface-2: #282723;
+  --border: #2C2F2A;
+  --border-2: #383F37;
+  --text: #EDEDE8;
+  --text-2: #9A9D94;
+  --muted: #73716A;
+  --grid: #242923;
 
-  /* Default theme: Indigo */
-  --accent: #4f46e5;
-  --accent-soft: #eef0ff;
-  --accent-ink: #ffffff;
+  /* Default theme: Emerald (Exact Match to Android APK) */
+  --accent: #34d399;
+  --accent-soft: #243531;
+  --accent-ink: #0F1A17;
 
   /* Status Colors */
   --ok: #0b7d45;

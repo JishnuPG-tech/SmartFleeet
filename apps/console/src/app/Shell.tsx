@@ -16,6 +16,7 @@ import {
   ShieldIcon,
   LogOutIcon,
   MenuIcon,
+  MapPinIcon,
 } from '../shared/icons';
 import { EnterpriseLogo } from '../shared/ui/EnterpriseLogo';
 import { Avatar } from '../shared/ui/Avatar';
@@ -146,6 +147,15 @@ export const Shell: React.FC = () => {
             <BoxIcon />
             {isMalayalam ? 'ചരക്കുകൾ' : 'Shipments'}
             {pendingCount > 0 && <span className="badge">{pendingCount}</span>}
+          </NavLink>
+
+          <NavLink
+            to="/hubs"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            data-testid="nav:btn_hubs"
+          >
+            <MapPinIcon />
+            {isMalayalam ? 'കേന്ദ്രങ്ങൾ (Hubs)' : 'Locations & Hubs'}
           </NavLink>
 
           <NavLink

@@ -15,6 +15,7 @@ const url = require("url");
 const authRoutes = require("./src/routes/auth");
 const shipmentRoutes = require("./src/routes/shipments");
 const driverRoutes = require("./src/routes/drivers");
+const hubsRoutes = require("./src/routes/hubs");
 const store = require("./src/store");
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -85,6 +86,7 @@ if (express) {
   authRoutes(apiRouter);
   shipmentRoutes(apiRouter);
   driverRoutes(apiRouter);
+  hubsRoutes(apiRouter);
 
   // Mount API router at /api
   app.use("/api", apiRouter);
@@ -126,6 +128,7 @@ if (express) {
   authRoutes(routerAdapter);
   shipmentRoutes(routerAdapter);
   driverRoutes(routerAdapter);
+  hubsRoutes(routerAdapter);
 
   server = http.createServer(async (req, res) => {
     // CORS

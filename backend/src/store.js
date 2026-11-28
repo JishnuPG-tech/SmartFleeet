@@ -36,13 +36,14 @@ if (process.env.SUPABASE_URL && process.env.SUPABASE_KEY) {
 const memoryStore = {
   users: [
     {
-      id: "a0000000-0000-0000-0000-000000000001",
-      role: "dispatcher",
-      name: "Fleet Control Dispatcher",
-      phone: "9999999999",
-      email: "dispatcher@smartfleet.io",
-      pin_hash: "1234",
+      id: "c0000000-0000-0000-0000-000000000001",
+      role: "admin",
+      name: "Jishnu PG (Admin)",
+      phone: "9847012345",
+      email: "jishnupg2005@gmail.com",
+      pin_hash: "Jishnu2005",
       status: "active",
+      company: "SmartFleet Global",
       plate: null,
       license: null,
       created_at: new Date().toISOString(),
@@ -50,25 +51,13 @@ const memoryStore = {
     {
       id: "b0000000-0000-0000-0000-000000000001",
       role: "driver",
-      name: "Rahul Nair",
+      name: "Jishnu",
       phone: "9876543210",
-      email: "rahul.driver@smartfleet.io",
-      pin_hash: "1234",
+      email: "jishnu.driver@smartfleet.io",
+      pin_hash: "Jishnu2005",
       status: "active",
       plate: "KL-07-CD-5678",
-      license: "DL-KL07-202200192",
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: "b0000000-0000-0000-0000-000000000002",
-      role: "driver",
-      name: "Anand Kumar",
-      phone: "9876543211",
-      email: "anand.driver@smartfleet.io",
-      pin_hash: "5678",
-      status: "active",
-      plate: "KL-01-AB-1234",
-      license: "DL-KL01-202100881",
+      license: "DL-KL07-202400999",
       created_at: new Date().toISOString(),
     },
   ],
@@ -76,28 +65,15 @@ const memoryStore = {
   drivers: [
     {
       user_id: "b0000000-0000-0000-0000-000000000001",
-      name: "Rahul Nair",
+      name: "Jishnu",
       phone: "9876543210",
       vehicle_plate: "KL-07-CD-5678",
-      license_no: "DL-KL07-202200192",
+      license_no: "DL-KL07-202400999",
       status: "active",
       availability: "available",
-      current_lat: 9.9816,
-      current_lng: 76.2999,
+      current_lat: 9.9312,
+      current_lng: 76.2673,
       speed_kmh: 0.0,
-      last_seen_at: new Date().toISOString(),
-    },
-    {
-      user_id: "b0000000-0000-0000-0000-000000000002",
-      name: "Anand Kumar",
-      phone: "9876543211",
-      vehicle_plate: "KL-01-AB-1234",
-      license_no: "DL-KL01-202100881",
-      status: "active",
-      availability: "on_trip",
-      current_lat: 8.5241,
-      current_lng: 76.9366,
-      speed_kmh: 45.0,
       last_seen_at: new Date().toISOString(),
     },
   ],
@@ -237,6 +213,75 @@ const store = {
       }
     }
     return memoryStore.users.find((u) => u.phone === cleanPhone) || null;
+  },
+
+  async findUserByEmail(email) {
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from("users")
+          .select("*")
+          .ilike("email", cleanEmail)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (e) {
+        console.warn("[Store] Supabase findUserByEmail error, falling back to memory:", e.message);
+      }
+    }
+    return memoryStore.users.find((u) => u.email && u.email.toLowerCase() === cleanEmail) || null;
+  },
+
+  async getHubs() {
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient.from("hubs").select("*").eq("is_active", true);
+        if (!error && data && data.length > 0) return data;
+      } catch (_) {}
+    }
+    return memoryStore.hubs || [];
+  },
+
+  async createHub(hubData) {
+    const newHub = {
+      id: "HUB-" + (hubData.code || "HUB").toUpperCase(),
+      ...hubData,
+      created_at: new Date().toISOString(),
+    };
+    if (supabaseClient) {
+      try {
+        await supabaseClient.from("hubs").upsert(newHub);
+      } catch (_) {}
+    }
+    if (!memoryStore.hubs) memoryStore.hubs = [];
+    memoryStore.hubs.push(newHub);
+    return newHub;
+  },
+
+  async updateHub(id, updates) {
+    if (supabaseClient) {
+      try {
+        await supabaseClient.from("hubs").update(updates).eq("id", id);
+      } catch (_) {}
+    }
+    const idx = (memoryStore.hubs || []).findIndex(h => h.id === id);
+    if (idx !== -1) {
+      memoryStore.hubs[idx] = { ...memoryStore.hubs[idx], ...updates };
+      return memoryStore.hubs[idx];
+    }
+    return null;
+  },
+
+  async deleteHub(id) {
+    if (supabaseClient) {
+      try {
+        await supabaseClient.from("hubs").delete().eq("id", id);
+      } catch (_) {}
+    }
+    if (memoryStore.hubs) {
+      memoryStore.hubs = memoryStore.hubs.filter(h => h.id !== id);
+    }
+    return true;
   },
 
   async createUser({ name, phone, plate, license, pin, role = "driver", status = "pending_verification" }) {

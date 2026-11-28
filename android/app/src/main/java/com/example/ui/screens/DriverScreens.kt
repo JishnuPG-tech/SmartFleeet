@@ -449,9 +449,18 @@ private fun DriverShipmentCard(
 
         Spacer(Modifier.height(8.dp))
 
+        val localizedCargo = if (strings.isMalayalam) {
+            when (shipment.cargoTitle) {
+                "Container Electronics & Components" -> "കണ്ടെയ്നർ ഇലക്ട്രോണിക്സ്"
+                "Automotive Machinery Parts" -> "ഓട്ടോമോട്ടീവ് പാർട്സ്"
+                "FMCG Packaged Goods" -> "നിത്യോപയോഗ സാധനങ്ങൾ"
+                else -> shipment.cargoTitle
+            }
+        } else shipment.cargoTitle
+
         // Cargo info: clean single line without truncated tiles
         Text(
-            text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+            text = "$localizedCargo · ${shipment.weightTons} T",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.text,
             fontWeight = FontWeight.Bold,

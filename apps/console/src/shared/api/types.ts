@@ -1,3 +1,17 @@
+
+export interface HubLocation {
+  id: string;
+  name: string;
+  nameMl?: string;
+  code: string;
+  state: string;
+  lat: number;
+  lng: number;
+  address?: string;
+  isActive: boolean;
+  updatedAt?: string;
+}
+
 export type UserRole = 'super_admin' | 'dispatcher';
 
 export interface UserSession {
@@ -145,19 +159,25 @@ export interface TeamMember {
 }
 
 export const KERALA_CITIES: Record<string, [number, number]> = {
-  Kasaragod: [74.99, 12.5],
-  Kannur: [75.37, 11.87],
-  Wayanad: [76.08, 11.61],
+  Kochi: [76.27, 9.93],
   Kozhikode: [75.78, 11.26],
-  Malappuram: [76.07, 11.07],
+  Thiruvananthapuram: [76.94, 8.52],
   Palakkad: [76.65, 10.78],
   Thrissur: [76.21, 10.53],
-  Kochi: [76.27, 9.93],
-  Idukki: [77.0, 9.95],
-  Kottayam: [76.52, 9.59],
-  Alappuzha: [76.33, 9.49],
+  Kannur: [75.37, 11.87],
   Kollam: [76.6, 8.89],
-  Thiruvananthapuram: [76.94, 8.52],
+  Alappuzha: [76.33, 9.49],
+  Kottayam: [76.52, 9.59],
+  Kasaragod: [74.99, 12.5],
+  Malappuram: [76.07, 11.07],
+  Wayanad: [76.08, 11.61],
+  Idukki: [77.0, 9.95],
+  Delhi: [77.21, 28.61],
+  Assam: [91.73, 26.14],
+  Bengaluru: [77.59, 12.97],
+  Coimbatore: [76.96, 11.02],
+  Chennai: [80.27, 13.08],
+  Mumbai: [72.88, 19.08],
 };
 
 export const CITY_NAMES = Object.keys(KERALA_CITIES);

@@ -168,16 +168,17 @@ fun VahanStatusChip(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
     val (bg, fg, display) = when (status.lowercase()) {
+        "created" -> Triple(colors.surfaceHighlight, colors.textSecondary, label ?: strings.statusCreated)
         "waiting", "pending" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: strings.waitingStrip)
         "assigned" -> Triple(colors.statusWaitingSoft, colors.statusWaiting, label ?: strings.filterAssigned)
-        "accepted", "loading" -> Triple(colors.brandLight, colors.brand, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "കയറ്റുന്നു" else "Loading")
+        "accepted", "loading" -> Triple(colors.brandLight, colors.brand, label ?: strings.statusLoading)
         "transit", "running", "on_trip" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: strings.statusOnTrip)
-        "arriving" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "എത്തുന്നു" else "Arriving")
+        "arriving" -> Triple(colors.statusRunningSoft, colors.statusRunning, label ?: strings.statusArriving)
         "delivered", "paid", "done" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: strings.deliveredStrip)
         "available", "active" -> Triple(colors.statusSuccessSoft, colors.statusSuccess, label ?: strings.statusAvailable)
-        "declined", "cancelled" -> Triple(colors.destructiveSoft, colors.destructive, label ?: if (strings.appName == "സ്മാർട്ട്ഫ്ലീറ്റ്") "റദ്ദാക്കി" else "Cancelled")
+        "declined", "cancelled" -> Triple(colors.destructiveSoft, colors.destructive, label ?: strings.statusCancelled)
         "blocked", "critical", "problem" -> Triple(colors.destructiveSoft, colors.destructive, label ?: strings.statusBlocked)
-        else -> Triple(colors.surfaceHighlight, colors.textSecondary, label ?: status)
+        else -> Triple(colors.surfaceHighlight, colors.textSecondary, label ?: if (strings.isMalayalam) strings.statusCreated else status)
     }
 
     Row(

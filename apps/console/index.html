@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="indigo" data-mode="light">
+<html lang="en" data-theme="emerald" data-mode="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TruckConnect – Operations Console</title>
+    <title>SmartFleet – Operations Console</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <script>
       (function() {
         try {
-          const savedTheme = localStorage.getItem('tc_theme') || 'indigo';
-          const savedMode = localStorage.getItem('tc_mode') || 'auto';
+          const savedTheme = localStorage.getItem('tc_theme') || 'emerald';
+          const savedMode = localStorage.getItem('tc_mode') || 'dark';
           document.documentElement.dataset.theme = savedTheme;
           if (savedMode === 'auto') {
             const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -18,8 +18,8 @@
             document.documentElement.dataset.mode = savedMode;
           }
         } catch (e) {
-          document.documentElement.dataset.theme = 'indigo';
-          document.documentElement.dataset.mode = 'light';
+          document.documentElement.dataset.theme = 'emerald';
+          document.documentElement.dataset.mode = 'dark';
         }
       })();
     </script>

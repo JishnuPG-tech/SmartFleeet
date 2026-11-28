@@ -236,18 +236,32 @@ fun AdminShipmentsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val localizedCargo = if (strings.isMalayalam) {
+                                when (shipment.cargoTitle) {
+                                    "Container Electronics & Components" -> "കണ്ടെയ്നർ ഇലക്ട്രോണിക്സ്"
+                                    "Automotive Machinery Parts" -> "ഓട്ടോമോട്ടീവ് പാർട്സ്"
+                                    "FMCG Packaged Goods" -> "നിത്യോപയോഗ സാധനങ്ങൾ"
+                                    else -> shipment.cargoTitle
+                                }
+                            } else shipment.cargoTitle
+
                             Text(
-                                text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+                                text = "$localizedCargo · ${shipment.weightTons} T",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.text,
-                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                             )
-                            Text(
-                                text = shipment.truckPlate ?: "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.brand,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            if (!shipment.truckPlate.isNullOrBlank()) {
+                                Text(
+                                    text = shipment.truckPlate,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
@@ -392,7 +406,7 @@ fun AdminShipmentDetailScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = shipment.truckPlate?.takeIf { it.isNotBlank() } ?: "Not Assigned",
+                                text = shipment.truckPlate?.takeIf { it.isNotBlank() } ?: strings.notAssigned,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.brand,
                                 fontWeight = FontWeight.Bold,

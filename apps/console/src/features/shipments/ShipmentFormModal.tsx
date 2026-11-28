@@ -16,8 +16,9 @@ export const ShipmentFormModal: React.FC<ShipmentFormModalProps> = ({
   shipmentToEdit,
 }) => {
   const { showToast } = useToast();
+  const availableCities = Array.from(new Set([...fleetStore.getHubs().map(h => h.name), ...CITY_NAMES]));
 
-  const [from, setFrom] = useState(CITY_NAMES[0]);
+  const [from, setFrom] = useState(availableCities[0] || "Kochi");
   const [to, setTo] = useState(CITY_NAMES[3]);
   const [pAddr, setPAddr] = useState('');
   const [dAddr, setDAddr] = useState('');
@@ -152,7 +153,7 @@ export const ShipmentFormModal: React.FC<ShipmentFormModalProps> = ({
         <label className="fld">
           <span>Pickup City</span>
           <select value={from} onChange={(e) => setFrom(e.target.value)}>
-            {CITY_NAMES.map((c) => (
+            {availableCities.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -163,7 +164,7 @@ export const ShipmentFormModal: React.FC<ShipmentFormModalProps> = ({
         <label className="fld">
           <span>Drop City</span>
           <select value={to} onChange={(e) => setTo(e.target.value)}>
-            {CITY_NAMES.map((c) => (
+            {availableCities.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

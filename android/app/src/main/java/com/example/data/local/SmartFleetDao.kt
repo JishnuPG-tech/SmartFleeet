@@ -44,6 +44,9 @@ interface SmartFleetDao {
     @Query("SELECT * FROM shipments WHERE id = :id LIMIT 1")
     suspend fun getShipmentById(id: String): ShipmentEntity?
 
+    @Query("SELECT COUNT(*) FROM shipments")
+    suspend fun getShipmentCount(): Int
+
     @Query("SELECT * FROM shipments WHERE syncPending = 1")
     suspend fun getPendingSyncShipments(): List<ShipmentEntity>
 
@@ -105,10 +108,23 @@ interface SmartFleetDao {
     @Query("UPDATE operational_alerts SET isResolved = 1 WHERE id = :alertId")
     suspend fun resolveAlert(alertId: String)
 
-    @Query("DELETE FROM users WHERE id IN ('a1','d1','d2','d3','d4')")
+    @Query("DELETE FROM users WHERE email != 'jishnupg2005@gmail.com' AND name != 'Jishnu'")
     suspend fun deleteLegacyDemoUsers()
 
-    @Query("DELETE FROM shipments WHERE id LIKE 'TRIP-%'")
+    @Query("DELETE FROM shipments WHERE driverName IN ('Rahul Nair', 'Anand Kumar') OR id LIKE 'TRIP-%'")
     suspend fun deleteLegacyDemoShipments()
+
+    // Dynamic Hubs & Locations
+    @Query("SELECT * FROM hubs WHERE isActive = 1 ORDER BY name ASC")
+    fun observeAllHubs(): Flow<List<HubEntity>>
+
+    @Query("SELECT * FROM hubs WHERE isActive = 1 ORDER BY name ASC")
+    suspend fun getAllHubs(): List<HubEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHubs(hubs: List<HubEntity>)
+
+    @Query("SELECT COUNT(*) FROM hubs")
+    suspend fun getHubCount(): Int
 
 }

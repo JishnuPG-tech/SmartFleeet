@@ -1,4 +1,5 @@
 package com.example.ui.screens
+import com.example.BuildConfig
 
 import com.example.ota.OtaUpdateManager
 import androidx.compose.ui.platform.LocalContext
@@ -180,10 +181,10 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Section: ACCOUNT
-                SettingsSection(title = "ACCOUNT") {
+                SettingsSection(title = strings.sectionAccount) {
                     SettingsRow(
                         icon = Icons.Filled.Person,
-                        label = "Profile",
+                        label = strings.rowProfile,
                         trailingText = user?.name ?: "User",
                         showChevron = true,
                         onClick = {
@@ -195,7 +196,7 @@ fun SettingsScreen(
                     if (user?.role == "driver") {
                         SettingsRow(
                             icon = Icons.Filled.LocalShipping,
-                            label = "Vehicle",
+                            label = strings.rowVehicle,
                             trailingText = user.vehiclePlate.ifBlank { "KL 07 AB 1234" },
                             showChevron = true,
                             onClick = {
@@ -206,7 +207,7 @@ fun SettingsScreen(
                     } else {
                         SettingsRow(
                             icon = Icons.Filled.Business,
-                            label = "Company",
+                            label = strings.rowCompany,
                             trailingText = user?.company?.ifBlank { "SmartFleet Global" } ?: "SmartFleet Global",
                             showChevron = true,
                             onClick = {
@@ -218,7 +219,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
                         icon = Icons.Filled.Phone,
-                        label = "Phone",
+                        label = strings.rowPhone,
                         trailingText = user?.phone?.let { "+91 $it" } ?: "+91 9446000001",
                         showChevron = true,
                         onClick = {
@@ -229,7 +230,7 @@ fun SettingsScreen(
                 }
 
                 // Section: PREFERENCES
-                SettingsSection(title = "PREFERENCES") {
+                SettingsSection(title = strings.sectionPreferences) {
                     SettingsRow(
                         icon = Icons.Filled.Language,
                         label = strings.langToggle,
@@ -271,17 +272,17 @@ fun SettingsScreen(
                 }
 
                 // Section: SUPPORT
-                SettingsSection(title = "SUPPORT") {
+                SettingsSection(title = strings.sectionSupport) {
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        label = "Help center",
+                        label = strings.rowHelpCenter,
                         showChevron = true,
                         onClick = { showHelpDialog = true },
                     )
                     HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
                     SettingsRow(
                         icon = Icons.Filled.Security,
-                        label = "Privacy policy",
+                        label = strings.rowPrivacyPolicy,
                         showChevron = true,
                         onClick = { showPrivacyDialog = true },
                     )
@@ -289,7 +290,7 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = Icons.Filled.Info,
                         label = strings.versionLabel,
-                        trailingText = "v2.6.1",
+                        trailingText = "v${BuildConfig.VERSION_NAME}",
                         showChevron = true,
                         onClick = { showVersionDialog = true },
                     )

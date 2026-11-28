@@ -9,24 +9,29 @@ function authRoutes(router) {
    */
   router.post("/auth/login", async (req, res) => {
     try {
-      const { phone, pin } = req.body || {};
+      const { phone, email, pin, password } = req.body || {};
+      const cred = (email || phone || "").trim();
+      const secret = (password || pin || "").trim();
 
-      if (!phone || !pin) {
+      if (!cred || !secret) {
         return res.status(400).json({
           error: "Bad Request",
-          message: "Both phone and pin are required",
+          message: "Both username (email/phone) and password are required",
         });
       }
 
-      const user = await store.findUserByPhone(phone);
+      const user = cred.includes("@")
+        ? await store.findUserByEmail(cred)
+        : await store.findUserByPhone(cred);
+
       if (!user) {
         return res.status(401).json({
           error: "Unauthorized",
-          message: "Phone number not registered. Please sign up or contact dispatch.",
+          message: "Account not registered. Please check credentials or contact fleet dispatch.",
         });
       }
 
-      const isValid = verifyPin(pin, user.pin_hash);
+      const isValid = secret === user.pin_hash || verifyPin(secret, user.pin_hash);
       if (!isValid) {
         return res.status(401).json({
           error: "Unauthorized",

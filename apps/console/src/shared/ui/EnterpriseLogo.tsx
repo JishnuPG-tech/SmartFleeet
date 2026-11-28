@@ -110,7 +110,7 @@ export const EnterpriseLogo: React.FC<EnterpriseLogoProps> = ({
                 fontFamily: 'inherit',
               }}
             >
-              TruckConnect
+              SmartFleet
             </span>
             <span
               style={{
@@ -139,7 +139,7 @@ export const EnterpriseLogo: React.FC<EnterpriseLogoProps> = ({
               letterSpacing: '0.01em',
             }}
           >
-            {subtitle || 'Fleet Command Platform'}
+            {subtitle || 'Enterprise Fleet Management'}
           </span>
         </div>
       )}

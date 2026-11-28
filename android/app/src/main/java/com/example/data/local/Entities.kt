@@ -36,6 +36,9 @@ object KeralaHubs {
         KeralaHub("Bengaluru", "BLR", 12.9716, 77.5946),
         KeralaHub("Coimbatore", "CJB", 11.0168, 76.9558),
         KeralaHub("Chennai", "MAA", 13.0827, 80.2707),
+        KeralaHub("Delhi", "DEL", 28.6139, 77.2090),
+        KeralaHub("Assam", "ASM", 26.1445, 91.7362),
+        KeralaHub("Mumbai", "BOM", 19.0760, 72.8777),
         KeralaHub("Mangaluru", "IXE", 12.9141, 74.8560),
         KeralaHub("Madurai", "IXM", 9.9252, 78.1198),
     )
@@ -57,6 +60,9 @@ object KeralaHubs {
             (it.code == "BLR" && (trimmed.contains("Bengaluru", true) || trimmed.contains("Bangalore", true) || trimmed.contains("Whitefield", true) || trimmed.contains("Electronic City", true))) ||
             (it.code == "CJB" && (trimmed.contains("Coimbatore", true) || trimmed.contains("Peelamedu", true) || trimmed.contains("Kovai", true))) ||
             (it.code == "MAA" && (trimmed.contains("Chennai", true) || trimmed.contains("Madras", true) || trimmed.contains("Rajaji", true))) ||
+            (it.code == "DEL" && (trimmed.contains("Delhi", true) || trimmed.contains("NCR", true))) ||
+            (it.code == "ASM" && (trimmed.contains("Assam", true) || trimmed.contains("Guwahati", true) || trimmed.contains("Dispur", true))) ||
+            (it.code == "BOM" && (trimmed.contains("Mumbai", true) || trimmed.contains("Bombay", true))) ||
             (it.code == "IXE" && (trimmed.contains("Mangaluru", true) || trimmed.contains("Mangalore", true))) ||
             (it.code == "IXM" && (trimmed.contains("Madurai", true)))
         }
@@ -201,3 +207,20 @@ data class AlertEntity(
     val isResolved: Boolean = false,
     val createdAtMs: Long = System.currentTimeMillis(),
 )
+
+
+
+@Entity(tableName = "hubs")
+data class HubEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val nameMl: String = "",
+    val code: String,
+    val state: String = "Kerala",
+    val lat: Double,
+    val lng: Double,
+    val address: String = "",
+    val isActive: Boolean = true,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+

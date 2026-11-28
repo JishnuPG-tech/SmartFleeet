@@ -1,3 +1,4 @@
+import { HubsView } from "../features/hubs/HubsView";
 import React from 'react';
 import { createHashRouter, Navigate } from 'react-router-dom';
 import { Shell } from './Shell';
@@ -59,7 +60,15 @@ export const router = createHashRouter([
         element: <ShipmentDetailPage />,
       },
       {
-        path: 'fleet',
+        path: "hubs",
+        element: (
+          <AdminGuard>
+            <HubsView />
+          </AdminGuard>
+        ),
+      },
+      {
+        path: "fleet",
         element: <FleetView />,
       },
       {

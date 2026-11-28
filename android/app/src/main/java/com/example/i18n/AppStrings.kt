@@ -226,6 +226,20 @@ data class AppStrings(
     val checkForUpdates: String,
     val checkingForUpdates: String,
     val appUpToDate: String,
+    val isMalayalam: Boolean,
+    val statusCreated: String,
+    val statusLoading: String,
+    val statusArriving: String,
+    val statusCancelled: String,
+    val sectionAccount: String,
+    val sectionPreferences: String,
+    val sectionSupport: String,
+    val rowProfile: String,
+    val rowCompany: String,
+    val rowVehicle: String,
+    val rowPhone: String,
+    val rowHelpCenter: String,
+    val rowPrivacyPolicy: String,
 )
 
 val EnglishStrings = AppStrings(
@@ -431,6 +445,20 @@ val EnglishStrings = AppStrings(
     checkForUpdates = "Check for Updates",
     checkingForUpdates = "Checking for updates...",
     appUpToDate = "Your app is up to date",
+    isMalayalam = false,
+    statusCreated = "Created",
+    statusLoading = "Loading",
+    statusArriving = "Arriving",
+    statusCancelled = "Cancelled",
+    sectionAccount = "ACCOUNT",
+    sectionPreferences = "PREFERENCES",
+    sectionSupport = "SUPPORT",
+    rowProfile = "Profile",
+    rowCompany = "Company",
+    rowVehicle = "Vehicle",
+    rowPhone = "Phone",
+    rowHelpCenter = "Help center",
+    rowPrivacyPolicy = "Privacy policy",
 )
 
 val MalayalamStrings = AppStrings(
@@ -636,6 +664,20 @@ val MalayalamStrings = AppStrings(
     checkForUpdates = "അപ്‌ഡേറ്റ് പരിശോധിക്കുക",
     checkingForUpdates = "പരിശോധിക്കുന്നു...",
     appUpToDate = "ഏറ്റവും പുതിയ പതിപ്പാണ് ഉപയോഗിക്കുന്നത്",
+    isMalayalam = true,
+    statusCreated = "തയ്യാറാക്കി",
+    statusLoading = "കയറ്റുന്നു",
+    statusArriving = "എത്തുന്നു",
+    statusCancelled = "റദ്ദാക്കി",
+    sectionAccount = "അക്കൗണ്ട്",
+    sectionPreferences = "മുൻഗണനകൾ",
+    sectionSupport = "സഹായം & വിവരങ്ങൾ",
+    rowProfile = "പ്രൊഫൈൽ",
+    rowCompany = "സ്ഥാപനം",
+    rowVehicle = "വാഹനം",
+    rowPhone = "ഫോൺ നമ്പർ",
+    rowHelpCenter = "സഹായ കേന്ദ്രം",
+    rowPrivacyPolicy = "സ്വകാര്യതാ നയം",
 )
 
 fun stringsFor(language: AppLanguage): AppStrings =
