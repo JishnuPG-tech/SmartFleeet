@@ -298,6 +298,7 @@ fun AdminShipmentDetailScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // 1. Route Corridor Card
                 VahanGroupedCard(
                     title = shipment.code,
                     trailing = { VahanStatusChip(status = shipment.status) },
@@ -310,31 +311,41 @@ fun AdminShipmentDetailScreen(
                         progress = shipment.progress,
                         distanceKm = shipment.totalDistanceKm,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    SmartFleetMapView(
-                        originCity = shipment.originCity,
-                        originLat = shipment.originLat,
-                        originLng = shipment.originLng,
-                        destCity = shipment.destCity,
-                        destLat = shipment.destLat,
-                        destLng = shipment.destLng,
-                        currentLat = shipment.lastLat,
-                        currentLng = shipment.lastLng,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.text,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Driver: ${shipment.driverName ?: "Unassigned"} · ${shipment.truckPlate ?: "—"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${shipment.cargoTitle} · ${shipment.weightTons} T",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = shipment.truckPlate ?: "—",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.brand,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
+
+                // 2. Standalone Google Map & Directions Card (Matching Image 2)
+                SmartFleetMapView(
+                    originCity = shipment.originCity,
+                    originLat = shipment.originLat,
+                    originLng = shipment.originLng,
+                    destCity = shipment.destCity,
+                    destLat = shipment.destLat,
+                    destLng = shipment.destLng,
+                    currentLat = shipment.lastLat,
+                    currentLng = shipment.lastLng,
+                    receiverName = shipment.receiverName,
+                    dropAddress = "${shipment.destCity} Terminal, Kerala",
+                    status = shipment.status,
+                )
 
                 VahanGroupedCard(title = strings.receiverInfoHeader) {
                     Row(
