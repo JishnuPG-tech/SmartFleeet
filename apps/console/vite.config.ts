@@ -13,12 +13,18 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    allowedHosts: ['jishnupg-opencode-cli.hf.space', '.hf.space', 'localhost', '127.0.0.1'],
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
     },
+  },
+  preview: {
+    port: 5173,
+    host: true,
+    allowedHosts: ['jishnupg-opencode-cli.hf.space', '.hf.space', 'localhost', '127.0.0.1'],
   },
   build: {
     target: 'es2022',
