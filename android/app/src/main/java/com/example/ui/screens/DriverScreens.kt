@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.data.local.KeralaHubs
 import com.example.data.local.ShipmentEntity
 import com.example.data.local.ShipmentEventEntity
 import com.example.data.local.UserEntity
@@ -433,11 +434,13 @@ private fun DriverShipmentCard(
                 }
             }
         }
+        val resolvedOrigin = KeralaHubs.findByName(shipment.originCity.ifBlank { shipment.originCode })
+        val resolvedDest = KeralaHubs.findByName(shipment.destCity.ifBlank { shipment.destCode })
         KeralaRouteCorridor(
-            originCode = shipment.originCode,
-            originCity = shipment.originCity,
-            destCode = shipment.destCode,
-            destCity = shipment.destCity,
+            originCode = resolvedOrigin.code,
+            originCity = resolvedOrigin.name,
+            destCode = resolvedDest.code,
+            destCity = resolvedDest.name,
             progress = shipment.progress,
             distanceKm = shipment.totalDistanceKm,
         )

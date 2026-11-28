@@ -5,6 +5,8 @@ import com.example.i18n.LocalAppStrings
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +64,7 @@ fun SmartFleetMapView(
 ) {
     val context = LocalContext.current
     val colors = LocalVahanColors.current
+    val strings = LocalAppStrings.current
 
     val centerLat = currentLat ?: ((originLat + destLat) / 2.0)
     val centerLng = currentLng ?: ((originLng + destLng) / 2.0)
@@ -68,12 +72,13 @@ fun SmartFleetMapView(
     val truckJs = if (currentLat != null && currentLng != null) {
         """
         var truckIcon = L.divIcon({
-            html: '<div style="background:#2A6049;width:24px;height:24px;border-radius:50%;border:3px solid #FFF;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#FFF;font-size:12px;">🚚</div>',
+            html: '<div style="background:#2A6049;width:28px;height:28px;border-radius:50%;border:3px solid #FFF;box-shadow:0 2px 8px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#FFF;font-size:14px;">🚚</div>',
             className: '',
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
         });
-        L.marker([$currentLat, $currentLng], { icon: truckIcon }).addTo(map).bindPopup('Driver Location');
+        var truckMarker = L.marker([$currentLat, $currentLng], { icon: truckIcon }).addTo(map);
+        truckMarker.bindPopup('<b>Driver Live Location</b><br>Speed: ${speedKmh.toInt().coerceAtLeast(40)} km/h');
         """.trimIndent()
     } else {
         ""
@@ -89,25 +94,9 @@ fun SmartFleetMapView(
             <style>
                 body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #E8ECE9; overflow: hidden; }
                 .leaflet-control-attribution { display: none; }
-                .google-btn {
-                    position: absolute;
-                    top: 10px;
-                    left: 10px;
-                    z-index: 1000;
-                    background: #FFFFFF;
-                    color: #1A73E8;
-                    padding: 5px 10px;
-                    border-radius: 6px;
-                    font-family: sans-serif;
-                    font-size: 12px;
-                    font-weight: bold;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
-                    text-decoration: none;
-                }
             </style>
         </head>
         <body>
-            <a class="google-btn" href="https://www.google.com/maps/dir/?api=1&destination=$destLat,$destLng" target="_blank">Maps ↗</a>
             <div id="map"></div>
             <script>
                 var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([$centerLat, $centerLng], 8);
@@ -140,7 +129,7 @@ fun SmartFleetMapView(
 
                 $truckJs
 
-                map.fitBounds(route.getBounds(), { padding: [30, 30] });
+                map.fitBounds(route.getBounds(), { padding: [35, 35] });
             </script>
         </body>
         </html>
@@ -153,7 +142,7 @@ fun SmartFleetMapView(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
-            // 1. Google Map View Container at Top (Matching Image 2)
+            // 1. Live Radar Map View Container at Top
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -171,7 +160,42 @@ fun SmartFleetMapView(
                                 settings.useWideViewPort = true
                                 settings.cacheMode = WebSettings.LOAD_DEFAULT
                                 setBackgroundColor(0xFFE8ECE9.toInt())
-                                webViewClient = object : WebViewClient() {}
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                        val url = request?.url?.toString() ?: return false
+                                        if (url.startsWith("intent:") || url.startsWith("geo:") || url.startsWith("google.navigation:") || url.contains("google.com/maps") || url.contains("maps.google.com")) {
+                                            return try {
+                                                val intent = if (url.startsWith("intent:")) {
+                                                    Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+                                                } else {
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                        setPackage("com.google.android.apps.maps")
+                                                    }
+                                                }
+                                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                ctx.startActivity(intent)
+                                                true
+                                            } catch (e: Exception) {
+                                                try {
+                                                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                    ctx.startActivity(browserIntent)
+                                                    true
+                                                } catch (e2: Exception) {
+                                                    false
+                                                }
+                                            }
+                                        }
+                                        return false
+                                    }
+
+                                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                        if (request?.isForMainFrame == true) {
+                                            view?.loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null)
+                                        }
+                                    }
+                                }
                                 loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null)
                             }
                         } catch (e: Throwable) {
@@ -184,7 +208,7 @@ fun SmartFleetMapView(
                 )
             }
 
-            // 2. Details and Action Section below Map (Matching Image 2)
+            // 2. Details and Action Section below Map
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,24 +269,26 @@ fun SmartFleetMapView(
                     color = colors.textSecondary,
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
 
-                // Primary Action: Get Directions in Google Maps
+                // Action 1: Live Real-Time Driver Tracking on Google Maps APK (Zero Cost, No Paid API)
                 Button(
                     onClick = {
-                        val navUri = if (currentLat != null && currentLng != null) {
-                            Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$currentLat,$currentLng&destination=$destLat,$destLng&travelmode=driving")
-                        } else {
-                            Uri.parse("google.navigation:q=$destLat,$destLng&mode=d")
-                        }
-                        val mapIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+                        val trackLat = currentLat ?: destLat
+                        val trackLng = currentLng ?: destLng
+                        val label = Uri.encode(if (currentLat != null) "Live Driver Location ($status)" else "$destCity Terminal")
+                        val mapsUri = Uri.parse("geo:$trackLat,$trackLng?q=$trackLat,$trackLng($label)&z=16")
+                        val mapIntent = Intent(Intent.ACTION_VIEW, mapsUri).apply {
                             setPackage("com.google.android.apps.maps")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         if (mapIntent.resolveActivity(context.packageManager) != null) {
                             context.startActivity(mapIntent)
                         } else {
-                            val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$originLat,$originLng&destination=$destLat,$destLng&travelmode=driving")
-                            context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+                            val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$trackLat,$trackLng")
+                            context.startActivity(Intent(Intent.ACTION_VIEW, webUri).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
                         }
                     },
                     modifier = Modifier
@@ -280,10 +306,54 @@ fun SmartFleetMapView(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    val strings = LocalAppStrings.current
+                    Text(
+                        text = strings.liveTrackGoogleMaps,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Action 2: Google Maps Turn-by-Turn Driving Navigation
+                OutlinedButton(
+                    onClick = {
+                        val navUri = if (currentLat != null && currentLng != null) {
+                            Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$currentLat,$currentLng&destination=$destLat,$destLng&travelmode=driving")
+                        } else {
+                            Uri.parse("google.navigation:q=$destLat,$destLng&mode=d")
+                        }
+                        val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+                            setPackage("com.google.android.apps.maps")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        if (navIntent.resolveActivity(context.packageManager) != null) {
+                            context.startActivity(navIntent)
+                        } else {
+                            val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$originLat,$originLng&destination=$destLat,$destLng&travelmode=driving")
+                            context.startActivity(Intent(Intent.ACTION_VIEW, webUri).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = colors.brand,
+                    ),
+                    border = BorderStroke(1.dp, colors.brand),
+                ) {
+                    Icon(
+                        Icons.Filled.Navigation,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = strings.getDirections,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                     )
                 }

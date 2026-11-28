@@ -68,6 +68,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.AlertEntity
 import com.example.data.local.PodRecordEntity
+import com.example.data.local.KeralaHubs
 import com.example.data.local.ShipmentEntity
 import com.example.data.local.ShipmentEventEntity
 import com.example.data.local.UserEntity
@@ -338,11 +339,13 @@ fun AdminShipmentDetailScreen(
                         }
                     },
                 ) {
+                    val resolvedOrigin = KeralaHubs.findByName(shipment.originCity.ifBlank { shipment.originCode })
+                    val resolvedDest = KeralaHubs.findByName(shipment.destCity.ifBlank { shipment.destCode })
                     KeralaRouteCorridor(
-                        originCode = shipment.originCode,
-                        originCity = shipment.originCity,
-                        destCode = shipment.destCode,
-                        destCity = shipment.destCity,
+                        originCode = resolvedOrigin.code,
+                        originCity = resolvedOrigin.name,
+                        destCode = resolvedDest.code,
+                        destCity = resolvedDest.name,
                         progress = shipment.progress,
                         distanceKm = shipment.totalDistanceKm,
                     )

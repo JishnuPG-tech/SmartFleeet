@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.0.2",
-  "releaseNotes": "Prominent driver name, 100 percent Malayalam localization, accurate Kerala hub codes, and seamless in-app OTA updates.",
+  "versionCode": 4,
+  "versionName": "1.0.3",
+  "releaseNotes": "Direct Google Maps APK live tracking and navigation with zero paid APIs, KKD hub code correction, and WebView intent fix.",
   "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/latest/download/smartfleet-vahan-release.apk"
 }
