@@ -26,7 +26,7 @@ fun buildVahanTypography(
     isMalayalam: Boolean,
     largeText: Boolean,
 ): Typography {
-    val scale = if (largeText) 1.08f else 1.0f
+    val scale = if (largeText) 1.25f else 1.0f
     val family = if (isMalayalam) NotoSansMalayalamFamily else PlusJakartaSansFamily
 
     return Typography(

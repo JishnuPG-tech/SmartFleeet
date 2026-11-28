@@ -89,91 +89,25 @@ fun SplashScreen(
     onFinished: () -> Unit,
 ) {
     val colors = LocalVahanColors.current
-    val strings = LocalAppStrings.current
 
     LaunchedEffect(Unit) {
-        delay(1200L)
+        delay(900L)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(colors.bg),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(20.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.brand,
-                modifier = Modifier.size(60.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.LocalShipping,
-                        contentDescription = stringResource(R.string.cd_vahan_logo),
-                        tint = colors.onBrand,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Vahan",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = colors.text,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.width(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.brandLight,
-                ) {
-                    Text(
-                        text = "വാഹൻ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.brand,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = "Kerala Fleet Dispatch",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                fontWeight = FontWeight.Medium,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = colors.brand,
-            )
-
-            Spacer(Modifier.height(28.dp))
-
-            Text(
-                text = "v2.6.1 · Ready",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textTertiary,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        Image(
+            painter = painterResource(R.mipmap.ic_launcher),
+            contentDescription = "SmartFleet",
+            modifier = Modifier
+                .size(88.dp)
+                .clip(RoundedCornerShape(22.dp)),
+        )
     }
 }
 
@@ -399,33 +333,28 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Top Bar
+            // Top Bar: Clean SmartFleet branding
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.brand,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Filled.LocalShipping,
-                                contentDescription = stringResource(R.string.cd_vahan_logo),
-                                tint = colors.onBrand,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
+                    Image(
+                        painter = painterResource(R.mipmap.ic_launcher),
+                        contentDescription = "SmartFleet",
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        "Vahan",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "SmartFleet",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                        ),
                         color = colors.text,
-                        fontWeight = FontWeight.Bold,
                     )
                 }
 
@@ -679,6 +608,31 @@ fun RegisterDriverScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            // Top Bar: Clean SmartFleet branding
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher),
+                    contentDescription = "SmartFleet",
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "SmartFleet",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                    ),
+                    color = colors.text,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+
             Text(
                 strings.registerTitle,
                 style = MaterialTheme.typography.titleLarge,

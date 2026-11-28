@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SmartFleetMapView
+
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -307,6 +309,17 @@ fun AdminShipmentDetailScreen(
                         destCity = shipment.destCity,
                         progress = shipment.progress,
                         distanceKm = shipment.totalDistanceKm,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SmartFleetMapView(
+                        originCity = shipment.originCity,
+                        originLat = shipment.originLat,
+                        originLng = shipment.originLng,
+                        destCity = shipment.destCity,
+                        destLat = shipment.destLat,
+                        destLng = shipment.destLng,
+                        currentLat = shipment.lastLat,
+                        currentLng = shipment.lastLng,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
