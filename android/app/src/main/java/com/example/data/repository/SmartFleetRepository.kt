@@ -193,7 +193,7 @@ class SmartFleetRepository(
             ShipmentEventEntity(
                 shipmentId = shipment.id,
                 type = "assigned",
-                text = "Dispatched to ${driver?.name ?: "driver"} (${driver?.vehiclePlate ?: "N/A"}) • OTP $otp",
+                text = "Dispatched",
             ),
         )
         if (driver != null) {
@@ -265,7 +265,7 @@ class SmartFleetRepository(
                         ShipmentEventEntity(
                             shipmentId = shipmentId,
                             type = "otp_locked",
-                            text = "Delivery OTP locked after 5 failed attempts. Admin override required.",
+                            text = "OTP locked",
                         ),
                     )
                 }
@@ -325,7 +325,7 @@ class SmartFleetRepository(
             ShipmentEventEntity(
                 shipmentId = shipmentId,
                 type = "override",
-                text = "Admin OTP Override: ${reason.trim()}",
+                text = "Override: ${reason.trim()}",
             ),
         )
         shipment.driverId?.let { drvId ->
@@ -363,7 +363,7 @@ class SmartFleetRepository(
             ShipmentEventEntity(
                 shipmentId = shipmentId,
                 type = "reassigned",
-                text = "Reassigned to ${newDriver.name} (${newDriver.vehiclePlate})",
+                text = "Reassigned",
             ),
         )
     }

@@ -26,7 +26,7 @@ fun buildVahanTypography(
     isMalayalam: Boolean,
     largeText: Boolean,
 ): Typography {
-    val scale = if (largeText) (19f / 16f) else 1.0f
+    val scale = if (largeText) 1.08f else 1.0f
     val family = if (isMalayalam) NotoSansMalayalamFamily else PlusJakartaSansFamily
 
     return Typography(
@@ -92,20 +92,20 @@ fun buildVahanTypography(
         labelLarge = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
-            fontSize = (13.5 * scale).sp,
+            fontSize = 12.5.sp,
             lineHeight = (18 * scale).sp,
         ),
         labelMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
-            fontSize = (11.5 * scale).sp,
+            fontSize = 11.sp,
             lineHeight = (15 * scale).sp,
             fontFeatureSettings = "tnum",
         ),
         labelSmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (10 * scale).sp,
+            fontSize = 10.sp,
             lineHeight = (13 * scale).sp,
         ),
     )

@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,52 +151,7 @@ fun DriverTripsScreen(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Driver Header Banner (Clean, minimal, NO SOS!)
-            item {
-                VahanGroupedCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.brandLight),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = driver.name.firstOrNull()?.uppercase() ?: "D",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.brand,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = driver.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.text,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = driver.vehiclePlate.ifBlank { "KL 07 Fleet Unit" },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.brand,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                        VahanStatusChip(
-                            status = "active",
-                            label = "Online",
-                        )
-                    }
-                }
-            }
+            
 
             // Live GPS Status Banner when in transit
             if (activeTransitTrip != null) {
@@ -280,7 +236,7 @@ fun DriverTripsScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "$label ($count)",
+                                    text = label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isSelected) colors.onBrand else colors.text,
                                     fontWeight = FontWeight.Bold,
@@ -429,11 +385,40 @@ private fun DriverShipmentCard(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    // Title is just the shipment code, NO MONEY / RUPEE!
+    val isArriving = shipment.status == "arriving"
     VahanGroupedCard(
         title = shipment.code,
         trailing = { VahanStatusChip(status = shipment.status) },
+        modifier = if (isArriving) {
+            Modifier.border(BorderStroke(1.5.dp, colors.brand), RoundedCornerShape(14.dp))
+        } else Modifier,
     ) {
+        if (isArriving) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = colors.brandLight,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.LocalShipping,
+                        contentDescription = null,
+                        tint = colors.brand,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Arrived at destination · High priority",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.brand,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
         KeralaRouteCorridor(
             originCode = shipment.originCode,
             originCity = shipment.originCity,
@@ -566,11 +551,11 @@ private fun DriverShipmentCard(
             )
         }
 
-        if (events.isNotEmpty()) {
+        if (shipment.status == "delivered" && events.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = colors.divider)
             Spacer(Modifier.height(8.dp))
-            VahanTimeline(events = events.takeLast(3))
+            VahanTimeline(events = events.takeLast(2))
         }
     }
 }

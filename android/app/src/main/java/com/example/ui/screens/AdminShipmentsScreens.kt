@@ -364,14 +364,18 @@ fun AdminShipmentDetailScreen(
                             Icon(Icons.Filled.GpsFixed, contentDescription = null, tint = colors.brand, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Column {
+                                val latStr = "%.4f".format(shipment.lastLat)
+                                val lngStr = "%.4f".format(shipment.lastLng)
+                                val speedStr = "%.0f".format(shipment.lastSpeedKmh)
+                                val progressPct = (shipment.progress * 100).toInt()
                                 Text(
-                                    text = "%.5f, %.5f".format(shipment.lastLat, shipment.lastLng),
+                                    text = "$latStr, $lngStr",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.text,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "%.1f km/h · ${(shipment.progress * 100).toInt()}% completed".format(shipment.lastSpeedKmh),
+                                    text = "$speedStr km/h · $progressPct%",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                 )

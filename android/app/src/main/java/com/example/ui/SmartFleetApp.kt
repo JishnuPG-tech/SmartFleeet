@@ -4,10 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -48,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
@@ -295,31 +302,39 @@ private fun DriverShell(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                TopAppBar(
-                    title = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.bg,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = strings.appName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                            ),
+                            color = colors.text,
                         )
-                    },
-                    actions = {
                         IconButton(
                             onClick = onOpenSettings,
-                            modifier = Modifier.testTag("open_settings_button"),
+                            modifier = Modifier.size(36.dp).testTag("open_settings_button"),
                         ) {
                             Icon(
                                 Icons.Filled.Settings,
                                 contentDescription = stringResource(R.string.cd_settings),
+                                tint = colors.text,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colors.surface,
-                        titleContentColor = colors.text,
-                        actionIconContentColor = colors.text,
-                    ),
-                )
+                    }
+                }
             },
             bottomBar = {
                 if (!useRail) {
@@ -332,7 +347,7 @@ private fun DriverShell(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = colors.brand,
@@ -359,7 +374,7 @@ private fun DriverShell(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                             )
                         }
@@ -432,31 +447,39 @@ private fun AdminShell(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                TopAppBar(
-                    title = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.bg,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = strings.appName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                            ),
+                            color = colors.text,
                         )
-                    },
-                    actions = {
                         IconButton(
                             onClick = onOpenSettings,
-                            modifier = Modifier.testTag("open_settings_button"),
+                            modifier = Modifier.size(36.dp).testTag("open_settings_button"),
                         ) {
                             Icon(
                                 Icons.Filled.Settings,
                                 contentDescription = stringResource(R.string.cd_settings),
+                                tint = colors.text,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colors.surface,
-                        titleContentColor = colors.text,
-                        actionIconContentColor = colors.text,
-                    ),
-                )
+                    }
+                }
             },
             bottomBar = {
                 if (!useRail) {
@@ -469,7 +492,7 @@ private fun AdminShell(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = colors.brand,
@@ -496,7 +519,7 @@ private fun AdminShell(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                             )
                         }
