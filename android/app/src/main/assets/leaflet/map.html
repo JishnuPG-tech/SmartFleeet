@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <link rel="stylesheet" href="leaflet.css"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #111827;
+      background-image: radial-gradient(rgba(16, 185, 129, 0.15) 1px, transparent 1px);
+      background-size: 24px 24px;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: transparent;
+      z-index: 1;
+    }
+    .leaflet-container {
+      background: transparent !important;
+    }
+    .hub-badge-start {
+      background: #064E3B !important;
+      border: 1.5px solid #10B981 !important;
+      color: #ECFDF5 !important;
+      border-radius: 8px !important;
+      padding: 3px 8px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6) !important;
+      white-space: nowrap !important;
+    }
+    .hub-badge-dest {
+      background: #7F1D1D !important;
+      border: 1.5px solid #EF4444 !important;
+      color: #FEF2F2 !important;
+      border-radius: 8px !important;
+      padding: 3px 8px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6) !important;
+      white-space: nowrap !important;
+    }
+    .leaflet-tooltip-top:before { border-top-color: #10B981 !important; }
+    .leaflet-tooltip-bottom:before { border-bottom-color: #EF4444 !important; }
+  </style>
+  <script src="leaflet.js"></script>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    function getQueryParam(param, defaultVal) {
+      var urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get(param) || defaultVal;
+    }
+
+    var originLat = parseFloat(getQueryParam('originLat', '9.9312'));
+    var originLng = parseFloat(getQueryParam('originLng', '76.2673'));
+    var destLat = parseFloat(getQueryParam('destLat', '11.2588'));
+    var destLng = parseFloat(getQueryParam('destLng', '75.7804'));
+    var originCity = decodeURIComponent(getQueryParam('originCity', 'Origin'));
+    var destCity = decodeURIComponent(getQueryParam('destCity', 'Destination'));
+
+    function init() {
+      if (typeof L === 'undefined') {
+        console.error('Leaflet not loaded');
+        return;
+      }
+
+      var map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false,
+        fadeAnimation: true,
+        zoomAnimation: true
+      });
+
+      // CartoDB Voyager tiles with OSM failover
+      var tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd',
+        maxZoom: 19
+      });
+      tiles.on('tileerror', function() {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      });
+      tiles.addTo(map);
+
+      var startPt = [originLat, originLng];
+      var endPt = [destLat, destLng];
+
+      // 1. Origin Radar Circle & Marker
+      L.circle(startPt, {
+        radius: 2000,
+        color: '#10B981',
+        weight: 1.5,
+        fillColor: '#10B981',
+        fillOpacity: 0.18
+      }).addTo(map);
+
+      var startMarker = L.circleMarker(startPt, {
+        radius: 8,
+        fillColor: '#10B981',
+        color: '#FFFFFF',
+        weight: 2.5,
+        fillOpacity: 1
+      }).addTo(map);
+      startMarker.bindTooltip(originCity, {
+        permanent: true,
+        direction: 'top',
+        className: 'hub-badge-start',
+        offset: [0, -10]
+      });
+
+      // 2. Destination Arrival Zone Circle & Marker
+      L.circle(endPt, {
+        radius: 2000,
+        color: '#EF4444',
+        weight: 1.5,
+        fillColor: '#EF4444',
+        fillOpacity: 0.18
+      }).addTo(map);
+
+      var endMarker = L.circleMarker(endPt, {
+        radius: 8,
+        fillColor: '#EF4444',
+        color: '#FFFFFF',
+        weight: 2.5,
+        fillOpacity: 1
+      }).addTo(map);
+      endMarker.bindTooltip(destCity, {
+        permanent: true,
+        direction: 'bottom',
+        className: 'hub-badge-dest',
+        offset: [0, 10]
+      });
+
+      // 3. Baseline Highway Corridor Line
+      var baselineLine = L.polyline([startPt, endPt], {
+        color: '#10B981',
+        weight: 3.5,
+        opacity: 0.6,
+        dashArray: '6, 8',
+        lineCap: 'round'
+      }).addTo(map);
+
+      map.fitBounds(L.latLngBounds([startPt, endPt]), { padding: [36, 36], maxZoom: 13 });
+
+      // 4. Real Truck Highway Route via OSRM
+      var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + originLng + ',' + originLat + ';' + destLng + ',' + destLat + '?overview=full&geometries=geojson';
+      fetch(osrmUrl)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.routes && data.routes.length > 0) {
+            var coords = data.routes[0].geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+            map.removeLayer(baselineLine);
+
+            L.polyline(coords, {
+              color: '#064E3B',
+              weight: 6,
+              opacity: 0.85
+            }).addTo(map);
+
+            var highwayLine = L.polyline(coords, {
+              color: '#10B981',
+              weight: 4,
+              opacity: 0.95
+            }).addTo(map);
+
+            map.fitBounds(highwayLine.getBounds(), { padding: [36, 36], maxZoom: 13 });
+          }
+        })
+        .catch(function(e) {
+          console.log('OSRM route query skipped:', e);
+        });
+
+      setTimeout(function() { map.invalidateSize(); }, 150);
+      setTimeout(function() { map.invalidateSize(); }, 500);
+      setTimeout(function() { map.invalidateSize(); }, 1000);
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      init();
+    } else {
+      window.addEventListener('DOMContentLoaded', init);
+    }
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "1.0.9",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.9/smartfleet-vahan-release.apk",
-  "releaseNotes": "OpenStreetMap circle-to-circle focus on start and destination hubs, NH-66 truck highway routing via OSRM, and bundled zero-latency Leaflet engine."
+  "versionCode": 11,
+  "versionName": "1.0.10",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.10/smartfleet-vahan-release.apk",
+  "releaseNotes": "Fix black map screen using native asset Leaflet engine with hardware acceleration, realtime driver task sync with auto-switching New Jobs tab and alert banner, and clean corridor hub labels without Start/Stop prefixes."
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -49,34 +50,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.i18n.LocalAppStrings
 import com.example.ui.theme.LocalVahanColors
-import java.io.InputStreamReader
-
-object MapAssetsManager {
-    @Volatile
-    private var leafletJs: String? = null
-    @Volatile
-    private var leafletCss: String? = null
-
-    fun getLeafletJs(context: Context): String {
-        return leafletJs ?: synchronized(this) {
-            leafletJs ?: runCatching {
-                context.assets.open("leaflet/leaflet.js").use { inputStream ->
-                    InputStreamReader(inputStream).readText()
-                }
-            }.getOrDefault("").also { leafletJs = it }
-        }
-    }
-
-    fun getLeafletCss(context: Context): String {
-        return leafletCss ?: synchronized(this) {
-            leafletCss ?: runCatching {
-                context.assets.open("leaflet/leaflet.css").use { inputStream ->
-                    InputStreamReader(inputStream).readText()
-                }
-            }.getOrDefault("").also { leafletCss = it }
-        }
-    }
-}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -105,225 +78,10 @@ fun SmartFleetMapView(
     val resolvedOriginAddress = if (originAddress.isNotBlank()) originAddress else "$originCity Freight Terminal, Logistics Hub"
     val resolvedDropAddress = if (dropAddress.isNotBlank()) dropAddress else "$destCity Logistics Center, Main Corridor"
 
-    // Load bundled local assets with fallback
-    val localJs = remember { MapAssetsManager.getLeafletJs(context) }
-    val localCss = remember { MapAssetsManager.getLeafletCss(context) }
-
-    val htmlContent = remember(originLat, originLng, destLat, destLng, originCity, destCity, resolvedOriginAddress, resolvedDropAddress) {
-        val oCityEsc = originCity.replace("'", "\\'")
-        val dCityEsc = destCity.replace("'", "\\'")
-        val oAddrEsc = resolvedOriginAddress.replace("'", "\\'")
-        val dAddrEsc = resolvedDropAddress.replace("'", "\\'")
-
-        val cssBlock = if (localCss.isNotBlank()) {
-            "<style>\n$localCss\n</style>"
-        } else {
-            "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css\"/>"
-        }
-
-        val jsBlock = if (localJs.isNotBlank()) {
-            "<script>\n$localJs\n</script>"
-        } else {
-            "<script src=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js\"></script>"
-        }
-
-        """
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-  $cssBlock
-  $jsBlock
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%; height: 100%;
-      background-color: #1A1D1A;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-    #map {
-      width: 100%; height: 100%;
-      position: absolute; top: 0; left: 0;
-      background-color: #1A1D1A;
-      z-index: 2;
-    }
-    .leaflet-container {
-      background: #1A1D1A !important;
-    }
-    .hub-label {
-      background: rgba(22, 24, 21, 0.9) !important;
-      border: 1px solid #10B981 !important;
-      color: #FFFFFF !important;
-      border-radius: 6px !important;
-      padding: 3px 7px !important;
-      font-size: 11px !important;
-      font-weight: bold !important;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.5) !important;
-    }
-    .hub-label-dest {
-      background: rgba(22, 24, 21, 0.9) !important;
-      border: 1px solid #EF4444 !important;
-      color: #FFFFFF !important;
-      border-radius: 6px !important;
-      padding: 3px 7px !important;
-      font-size: 11px !important;
-      font-weight: bold !important;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.5) !important;
-    }
-    .leaflet-popup-content-wrapper {
-      background: #222521 !important;
-      color: #F3F4F6 !important;
-      border: 1px solid #10B981 !important;
-      border-radius: 8px !important;
-      font-size: 11px !important;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
-    }
-    .leaflet-popup-tip { background: #222521 !important; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <script>
-    function initializeMap() {
-      try {
-        if (typeof L === 'undefined') {
-          console.error("Leaflet library not loaded");
-          return;
-        }
-
-        var map = L.map('map', {
-          zoomControl: false,
-          attributionControl: false,
-          fadeAnimation: true,
-          zoomAnimation: true
-        });
-
-        // 1. High-Performance Tile Layer (CartoDB Voyager) with OSM Fallback
-        var tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd',
-          maxZoom: 19
-        });
-        tileLayer.on('tileerror', function() {
-          // Automatic failover to standard OSM tiles if CartoDB experiences packet loss
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        });
-        tileLayer.addTo(map);
-
-        var startPt = [$originLat, $originLng];
-        var endPt = [$destLat, $destLng];
-
-        // 2. Focused Circular Starting Place (Radar/Coverage Zone + Inner Pin)
-        L.circle(startPt, {
-          radius: 1800,
-          color: '#10B981',
-          weight: 1.5,
-          fillColor: '#10B981',
-          fillOpacity: 0.18
-        }).addTo(map);
-
-        var startMarker = L.circleMarker(startPt, {
-          radius: 8,
-          fillColor: '#10B981',
-          color: '#FFFFFF',
-          weight: 2.5,
-          fillOpacity: 1
-        }).addTo(map);
-        startMarker.bindTooltip('$oCityEsc (Start)', {
-          permanent: true,
-          direction: 'top',
-          className: 'hub-label',
-          offset: [0, -10]
-        });
-
-        // 3. Focused Circular Ending Place (Arrival Zone + Inner Pin)
-        L.circle(endPt, {
-          radius: 1800,
-          color: '#EF4444',
-          weight: 1.5,
-          fillColor: '#EF4444',
-          fillOpacity: 0.18
-        }).addTo(map);
-
-        var endMarker = L.circleMarker(endPt, {
-          radius: 9,
-          fillColor: '#EF4444',
-          color: '#FFFFFF',
-          weight: 2.5,
-          fillOpacity: 1
-        }).addTo(map);
-        endMarker.bindTooltip('$dCityEsc (Dest)', {
-          permanent: true,
-          direction: 'bottom',
-          className: 'hub-label-dest',
-          offset: [0, 10]
-        });
-
-        // 4. Baseline corridor line (instant rendering)
-        var baselineLine = L.polyline([startPt, endPt], {
-          color: '#10B981',
-          weight: 3.5,
-          opacity: 0.5,
-          dashArray: '6, 8',
-          lineCap: 'round'
-        }).addTo(map);
-
-        // Auto-fit strictly to starting and ending place circles
-        var bounds = L.latLngBounds([startPt, endPt]);
-        map.fitBounds(bounds, { padding: [38, 38], maxZoom: 13 });
-
-        // 5. Query Real Truck Highway Driving Route (OSRM)
-        var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + $originLng + ',' + $originLat + ';' + $destLng + ',' + $destLat + '?overview=full&geometries=geojson';
-        fetch(osrmUrl)
-          .then(function(res) { return res.json(); })
-          .then(function(data) {
-            if (data && data.routes && data.routes.length > 0) {
-              var coordinates = data.routes[0].geometry.coordinates;
-              var roadCoords = coordinates.map(function(c) { return [c[1], c[0]]; });
-              map.removeLayer(baselineLine);
-
-              // Multi-layered Highway Polyline (Casing + Core)
-              L.polyline(roadCoords, {
-                color: '#064E3B',
-                weight: 6,
-                opacity: 0.85
-              }).addTo(map);
-
-              var highwayLine = L.polyline(roadCoords, {
-                color: '#10B981',
-                weight: 4,
-                opacity: 0.95
-              }).addTo(map);
-
-              map.fitBounds(highwayLine.getBounds(), { padding: [38, 38], maxZoom: 13 });
-            }
-          })
-          .catch(function(err) {
-            console.log("OSRM query skipped, keeping corridor highway polyline:", err);
-          });
-
-        // Staggered size invalidation for Compose nested scrolling
-        setTimeout(function() { map.invalidateSize(); }, 150);
-        setTimeout(function() { map.invalidateSize(); }, 450);
-        setTimeout(function() { map.invalidateSize(); }, 900);
-      } catch (err) {
-        console.error("Map initialization exception:", err);
-      }
-    }
-
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
-      initializeMap();
-    } else {
-      window.addEventListener('DOMContentLoaded', initializeMap);
-    }
-    window.addEventListener('load', function() {
-      setTimeout(initializeMap, 150);
-    });
-  </script>
-</body>
-</html>
-        """.trimIndent()
+    val mapUrl = remember(originLat, originLng, destLat, destLng, originCity, destCity) {
+        val encOrigin = Uri.encode(originCity)
+        val encDest = Uri.encode(destCity)
+        "file:///android_asset/leaflet/map.html?originLat=$originLat&originLng=$originLng&destLat=$destLat&destLng=$destLng&originCity=$encOrigin&destCity=$encDest"
     }
 
     Card(
@@ -339,18 +97,20 @@ fun SmartFleetMapView(
                     .fillMaxWidth()
                     .height(230.dp)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                    .background(Color(0xFF1A1D1A)),
+                    .background(Color(0xFF111827)),
             ) {
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            setBackgroundColor(0xFF1A1D1A.toInt())
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
                             settings.apply {
                                 javaScriptEnabled = true
                                 domStorageEnabled = true
-                                databaseEnabled = true
                                 allowFileAccess = true
                                 allowContentAccess = true
+                                allowFileAccessFromFileURLs = true
+                                allowUniversalAccessFromFileURLs = true
                                 loadWithOverviewMode = true
                                 useWideViewPort = true
                                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
@@ -369,16 +129,15 @@ fun SmartFleetMapView(
                                     return true
                                 }
                             }
-                            tag = "$originCity-$destCity-$originLat-$destLat"
-                            loadDataWithBaseURL("https://openstreetmap.org", htmlContent, "text/html", "UTF-8", null)
+                            tag = mapUrl
+                            loadUrl(mapUrl)
                         }
                     },
                     update = { webView ->
                         val currentTag = webView.tag as? String
-                        val newTag = "$originCity-$destCity-$originLat-$destLat"
-                        if (currentTag != newTag) {
-                            webView.tag = newTag
-                            webView.loadDataWithBaseURL("https://openstreetmap.org", htmlContent, "text/html", "UTF-8", null)
+                        if (currentTag != mapUrl) {
+                            webView.tag = mapUrl
+                            webView.loadUrl(mapUrl)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(230.dp),
@@ -417,7 +176,7 @@ fun SmartFleetMapView(
                     }
                 }
 
-                // Origin & Destination Hub Locations
+                // Origin & Destination Hub Locations (clean without 'Start:' or 'Destination:' prefix)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -436,7 +195,7 @@ fun SmartFleetMapView(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Start: $originCity Logistics Hub",
+                                text = "$originCity Logistics Hub",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = colors.text,
@@ -464,7 +223,7 @@ fun SmartFleetMapView(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Destination: $destCity Terminal Hub",
+                                text = "$destCity Terminal Hub",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = colors.text,

@@ -98,8 +98,11 @@ fun DriverTripsScreen(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val myShipments = remember(shipments, driver.id) {
-        shipments.filter { it.driverId == driver.id }
+    val myShipments = remember(shipments, driver.id, driver.name) {
+        shipments.filter {
+            it.driverId == driver.id ||
+                (!it.driverName.isNullOrBlank() && it.driverName.equals(driver.name, ignoreCase = true))
+        }
     }
     val newJobs = remember(myShipments) { myShipments.filter { it.status == "assigned" } }
     val activeTrips = remember(myShipments) {
@@ -111,6 +114,12 @@ fun DriverTripsScreen(
 
     var selectedSegment by remember {
         mutableIntStateOf(if (newJobs.isNotEmpty()) 0 else if (activeTrips.isNotEmpty()) 1 else 0)
+    }
+
+    LaunchedEffect(newJobs.size) {
+        if (newJobs.isNotEmpty()) {
+            selectedSegment = 0
+        }
     }
     var declineTargetId by remember { mutableStateOf<String?>(null) }
     var startTripConfirmId by remember { mutableStateOf<String?>(null) }
@@ -207,6 +216,63 @@ fun DriverTripsScreen(
                 }
             }
 
+            // High-priority Alert Banner for newly assigned tasks
+            if (newJobs.isNotEmpty() && selectedSegment != 0) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.statusWaitingSoft,
+                        border = BorderStroke(1.dp, colors.statusWaiting),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedSegment = 0 },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.statusWaiting),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "${newJobs.size} New Task Assigned",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.statusWaiting,
+                                    )
+                                    val topJob = newJobs.first()
+                                    Text(
+                                        text = "${topJob.code} · ${topJob.originCity} → ${topJob.destCity} (${topJob.cargoTitle})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.text,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "View",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.statusWaiting,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
             // Segmented Filter Tabs: New | Active | Done (Clean, balanced 1/3, never truncates!)
             item {
                 Surface(
@@ -220,10 +286,13 @@ fun DriverTripsScreen(
                             .fillMaxWidth()
                             .padding(2.dp),
                     ) {
+                        val newJobsLabel = if (newJobs.isNotEmpty()) "${strings.driverNewJobs} (${newJobs.size})" else strings.driverNewJobs
+                        val activeTripsLabel = if (activeTrips.isNotEmpty()) "${strings.driverActiveTrip} (${activeTrips.size})" else strings.driverActiveTrip
+                        val historyLabel = if (completedTrips.isNotEmpty()) "${strings.driverHistory} (${completedTrips.size})" else strings.driverHistory
                         val tabs = listOf(
-                            strings.driverNewJobs to newJobs.size,
-                            strings.driverActiveTrip to activeTrips.size,
-                            strings.driverHistory to completedTrips.size,
+                            newJobsLabel to newJobs.size,
+                            activeTripsLabel to activeTrips.size,
+                            historyLabel to completedTrips.size,
                         )
                         tabs.forEachIndexed { idx, (label, count) ->
                             val isSelected = selectedSegment == idx
