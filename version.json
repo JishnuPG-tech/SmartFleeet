@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.0.8",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.8/smartfleet-vahan-release.apk",
-  "releaseNotes": "Interactive OpenStreetMap rendering, structured notifications without special characters, large rectangular OTA updater, and project details."
+  "versionCode": 10,
+  "versionName": "1.0.9",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.9/smartfleet-vahan-release.apk",
+  "releaseNotes": "OpenStreetMap circle-to-circle focus on start and destination hubs, NH-66 truck highway routing via OSRM, and bundled zero-latency Leaflet engine."
 }
