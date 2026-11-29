@@ -1,17 +1,20 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
+  "versionCode": 13,
+  "versionName": "1.0.12",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T06:50:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.11/smartfleet-vahan-release.apk",
-  "apkSize": 17856203,
-  "sha256": "009945b075dc5fbd78d09e26c6099c0645143b25733ff455b8739611967c3615",
-  "title": "SmartFleet v1.0.11 Production Release",
+  "releaseDate": "2026-11-29T13:30:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.12/smartfleet-vahan-release.apk",
+  "apkSize": 17872587,
+  "apkSizeMb": "17.8",
+  "sha256": "1cc630a163747c110d6104845be30faf0147ee35aeb679667616a83d6324a174",
+  "title": "SmartFleet v1.0.12 Enterprise Release",
+  "releaseNotes": "What changed on 1.0.12",
   "changelog": [
-    "Zero-black hardware accelerated dual-layer map with native Compose vector rendering and OSM Leaflet tiles",
-    "Complete lifecycle milestone timeline tracking with real-time dispatch, transit, and delivery status",
-    "Cleaned map layout: removed redundant origin/destination text rows, green/red dots, and generic icons",
-    "Seamless task sync for driver Jishnu with instant active trips and history visibility"
+    "Real-time navigation corridor map with authentic road geometry & multi-hub routing",
+    "Animated interactive milestone timeline with live transit flow & pulsating beacons",
+    "Enterprise update screen with in-button download telemetry & SHA-256 validation",
+    "Zero-black hardware accelerated logistics rendering engine",
+    "Seamless multi-driver dispatch synchronization"
   ],
   "mandatory": false
 }

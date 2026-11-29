@@ -139,11 +139,14 @@ fun SmartFleetApp(
             OtaUpdateManager.checkForUpdates(context)
         }
 
+        val currentUser = state.currentUser
+
         otaUpdate?.let { update ->
             OtaUpdateDialog(
                 updateInfo = update,
                 downloadProgress = otaProgress,
                 downloadedFile = otaFile,
+                userName = currentUser?.name ?: "Jishnu P G",
                 onDownloadAndInstall = {
                     coroutineScope.launch {
                         OtaUpdateManager.downloadUpdate(
@@ -158,8 +161,6 @@ fun SmartFleetApp(
                 onDismiss = { OtaUpdateManager.dismissUpdate() },
             )
         }
-
-        val currentUser = state.currentUser
 
         when {
             !state.preferences.hasCompletedOnboarding && currentUser == null -> {
