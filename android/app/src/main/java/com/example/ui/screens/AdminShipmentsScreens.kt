@@ -621,9 +621,7 @@ fun AdminShipmentDetailScreen(
                     }
                 }
 
-                VahanGroupedCard(title = strings.timelineHeader) {
-                    VahanTimeline(events = resolvedEvents)
-                }
+                VahanTimeline(events = resolvedEvents)
             }
         }
     }

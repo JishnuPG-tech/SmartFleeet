@@ -1,19 +1,19 @@
 {
-  "versionCode": 15,
-  "versionName": "1.0.14",
+  "versionCode": 16,
+  "versionName": "1.0.15",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T14:40:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.14/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-11-29T15:00:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.15/smartfleet-vahan-release.apk",
   "apkSize": 17872587,
   "apkSizeMb": "17.8",
-  "sha256": "edb8e620f3f661c778d4dad1971968a3bf311949b8d4e1f75fe3334b5c3173dc",
-  "title": "SmartFleet v1.0.14 Enterprise Release",
-  "releaseNotes": "What changed on 1.0.14",
+  "sha256": "ed5cef17d3cd9af08dd6e44ff6d17ba10485e905e32cbb93517b945f024e8345",
+  "title": "SmartFleet v1.0.15 Enterprise Release",
+  "releaseNotes": "What changed on 1.0.15",
   "changelog": [
-    "Actual interactive OpenStreetMap freight corridor tracking",
-    "Shipment Journey milestone flow matching Delhivery and Amazon standard",
-    "Complete theme-matching across all dialogs, timeline and settings",
-    "Live driver telemetry & task synchronization"
+    "Watermark-free Esri World Street map raster tiles with clean open view",
+    "Continuous fully connected green stepper line matching Image 3",
+    "Zero generic emojis with clean Material vector icons",
+    "Direct clean SHIPMENT JOURNEY milestone flow"
   ],
   "mandatory": false
 }

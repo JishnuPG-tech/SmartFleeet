@@ -61,11 +61,11 @@ private fun buildMapHtml(
 ): String {
     val bgHex = if (isDark) "#111827" else "#F8FAFC"
     val tileUrl = if (isDark) {
-        "https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png"
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
     } else {
-        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
     }
-    val fallbackUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+    val fallbackUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     val labelBg = if (isDark) "#1F2937" else "#FFFFFF"
     val labelText = if (isDark) "#F9FAFB" else "#111827"
     val labelBorder = if (isDark) "#374151" else "#E2E8F0"
@@ -154,10 +154,10 @@ private fun buildMapHtml(
 
       var tiles = L.tileLayer('$tileUrl', {
         maxZoom: 19,
-        subdomains: 'abcd'
+        attribution: ''
       });
       tiles.on('tileerror', function() {
-        L.tileLayer('$fallbackUrl', { maxZoom: 19 }).addTo(map);
+        L.tileLayer('$fallbackUrl', { maxZoom: 19, attribution: '' }).addTo(map);
       });
       tiles.addTo(map);
 
@@ -364,7 +364,7 @@ fun SmartFleetMapView(
                                 }
                             }
                             tag = originCity + "-" + destCity + "-" + originLat + "-" + destLat + "-" + colors.isDark
-                            loadDataWithBaseURL("https://a.basemaps.cartocdn.com/", mapHtml, "text/html", "UTF-8", null)
+                            loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
                         }
                     },
                     update = { webView ->
@@ -372,89 +372,11 @@ fun SmartFleetMapView(
                         val newTag = originCity + "-" + destCity + "-" + originLat + "-" + destLat + "-" + colors.isDark
                         if (currentTag != newTag) {
                             webView.tag = newTag
-                            webView.loadDataWithBaseURL("https://a.basemaps.cartocdn.com/", mapHtml, "text/html", "UTF-8", null)
+                            webView.loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
-
-                // Floating Delivery Header Card on the Map (Matching Image 6 top card)
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.surfaceElevated,
-                    border = BorderStroke(1.dp, colors.divider),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(12.dp)
-                        .fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.brandLight),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.LocalShipping,
-                                contentDescription = null,
-                                tint = colors.brand,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Delivery Your Freight",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = colors.text,
-                            )
-                            Text(
-                                text = if (originCity.contains("Kozhikode") || destCity.contains("Palakkad")) "Coming within 3 hr 29 min" else "Coming within 4 hr 15 min",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = colors.textSecondary,
-                            )
-                        }
-                        Surface(
-                            onClick = {
-                                val label = Uri.encode(if (currentLat != null) "Live Driver Location ($status)" else "$destCity Terminal")
-                                val mapsUri = Uri.parse("geo:$trackLat,$trackLng?q=$trackLat,$trackLng($label)&z=16")
-                                val mapIntent = Intent(Intent.ACTION_VIEW, mapsUri).apply {
-                                    setPackage("com.google.android.apps.maps")
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                if (mapIntent.resolveActivity(context.packageManager) != null) {
-                                    context.startActivity(mapIntent)
-                                } else {
-                                    val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$trackLat,$trackLng")
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, webUri).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    })
-                                }
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.brand,
-                        ) {
-                            Text(
-                                text = "Detail",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = colors.onBrand,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
             }
         }
 

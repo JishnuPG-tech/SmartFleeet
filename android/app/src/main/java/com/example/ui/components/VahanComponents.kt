@@ -3,6 +3,10 @@ package com.example.ui.components
 import androidx.compose.animation.core.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.getValue
 import java.text.SimpleDateFormat
@@ -437,14 +441,41 @@ fun VahanTimeline(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.Top,
             ) {
-                // Stepper line and node on the left (Matching Image 5)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(28.dp),
+                // Stepper line and node on the left (Fully connected gapless green line matching Image 3)
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val centerX = size.width / 2f
+                        val nodeCenterY = 10.dp.toPx()
+
+                        if (idx > 0) {
+                            drawLine(
+                                color = colors.statusSuccess,
+                                start = Offset(centerX, 0f),
+                                end = Offset(centerX, nodeCenterY),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
+
+                        if (!isLast) {
+                            drawLine(
+                                color = colors.statusSuccess,
+                                start = Offset(centerX, nodeCenterY),
+                                end = Offset(centerX, size.height),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
                             .size(20.dp)
@@ -459,20 +490,11 @@ fun VahanTimeline(
                             modifier = Modifier.size(13.dp),
                         )
                     }
-
-                    if (!isLast) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(56.dp)
-                                .background(if (isCompleted) colors.statusSuccess else colors.divider),
-                        )
-                    }
                 }
 
                 Spacer(Modifier.width(12.dp))
 
-                // Milestone Card (Theme-adaptive matching Image 5: clean white in light theme, dark in dark theme)
+                // Milestone Card (Theme-adaptive matching Image 3: clean white in light theme, dark in dark theme)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colors.surfaceElevated,
@@ -495,12 +517,57 @@ fun VahanTimeline(
                             color = colors.text,
                         )
 
+                        // Clean vector metadata row without ANY emojis (matching Image 3)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                         ) {
+                            Canvas(modifier = Modifier.size(12.dp)) {
+                                val r = size.minDimension / 2f
+                                val c = center
+                                drawCircle(
+                                    color = colors.textSecondary,
+                                    radius = r - 0.5f,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.3.dp.toPx()),
+                                )
+                                drawLine(
+                                    color = colors.textSecondary,
+                                    start = c,
+                                    end = Offset(c.x, c.y - r * 0.5f),
+                                    strokeWidth = 1.3.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                )
+                                drawLine(
+                                    color = colors.textSecondary,
+                                    start = c,
+                                    end = Offset(c.x + r * 0.45f, c.y),
+                                    strokeWidth = 1.3.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                            Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "🕒  ${dateTimeFormat.format(Date(event.timestampMs))}   •   📍  $locationText",
+                                text = dateTimeFormat.format(Date(event.timestampMs)),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp,
+                                ),
+                                color = colors.textSecondary,
+                            )
+                            Text(
+                                text = "  •  ",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                color = colors.textTertiary,
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.Place,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = locationText,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 11.5.sp,
                                     lineHeight = 15.sp,
