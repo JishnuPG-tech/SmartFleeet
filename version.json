@@ -1,20 +1,19 @@
 {
-  "versionCode": 13,
-  "versionName": "1.0.12",
+  "versionCode": 14,
+  "versionName": "1.0.13",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T13:30:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.12/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-11-29T13:50:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.13/smartfleet-vahan-release.apk",
   "apkSize": 17872587,
   "apkSizeMb": "17.8",
-  "sha256": "1cc630a163747c110d6104845be30faf0147ee35aeb679667616a83d6324a174",
-  "title": "SmartFleet v1.0.12 Enterprise Release",
-  "releaseNotes": "What changed on 1.0.12",
+  "sha256": "7f04a97d5735dbe0bbce6bef9e05bd2d3eb82229107ef99eb33b5a2ca989933d",
+  "title": "SmartFleet v1.0.13 Enterprise Release",
+  "releaseNotes": "What changed on 1.0.13",
   "changelog": [
-    "Real-time navigation corridor map with authentic road geometry & multi-hub routing",
-    "Animated interactive milestone timeline with live transit flow & pulsating beacons",
-    "Enterprise update screen with in-button download telemetry & SHA-256 validation",
-    "Zero-black hardware accelerated logistics rendering engine",
-    "Seamless multi-driver dispatch synchronization"
+    "Actual interactive OpenStreetMap street map with live CartoDB tiles and pinch-zoom",
+    "Theme-adaptive professional Delhivery/Shiprocket/Amazon style continuous timeline",
+    "Theme-matched light mode up to date pill in Settings",
+    "Real-time turn-by-turn truck highway route rendering"
   ],
   "mandatory": false
 }

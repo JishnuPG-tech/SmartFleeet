@@ -379,35 +379,6 @@ fun VahanTimeline(
     val colors = LocalVahanColors.current
     val timeFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
 
-    val infiniteTransition = rememberInfiniteTransition(label = "timelineFlow")
-    val flowPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "flowPhase",
-    )
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulseScale",
-    )
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulseAlpha",
-    )
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -422,132 +393,79 @@ fun VahanTimeline(
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
+                // Stepper line and node on the left
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(36.dp),
+                    modifier = Modifier.width(32.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isTransitActive) {
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp * pulseScale)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF00D2FF).copy(alpha = pulseAlpha)),
-                            )
-                            Box(
-                                modifier = Modifier
                                     .size(22.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF0284C7)),
+                                    .background(colors.brandLight),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(10.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White),
+                                        .background(colors.brand),
                                 )
                             }
                         } else if (isCompleted) {
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
+                                    .size(20.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF10B981)),
+                                    .background(colors.statusSuccess),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(18.dp)
-                                    .border(2.dp, Color(0xFF64748B), CircleShape)
-                                    .background(Color(0xFF1E293B), CircleShape),
+                                    .size(16.dp)
+                                    .border(2.dp, colors.divider, CircleShape)
+                                    .background(colors.surfaceElevated, CircleShape),
                             )
                         }
                     }
 
                     if (!isLast) {
-                        Canvas(
+                        Box(
                             modifier = Modifier
-                                .width(6.dp)
-                                .height(56.dp)
-                                .padding(vertical = 2.dp),
-                        ) {
-                            val pathHeight = size.height
-                            val centerX = size.width / 2f
-
-                            if (isTransitActive || idx == 1) {
-                                val dashOn = 14f
-                                val dashOff = 8f
-                                val totalDash = dashOn + dashOff
-                                val phaseOffset = flowPhase * totalDash
-
-                                drawLine(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color(0xFF10B981),
-                                            Color(0xFF00D2FF),
-                                            Color(0xFF0284C7),
-                                        )
-                                    ),
-                                    start = Offset(centerX, 0f),
-                                    end = Offset(centerX, pathHeight),
-                                    strokeWidth = 3.5f.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    pathEffect = PathEffect.dashPathEffect(
-                                        intervals = floatArrayOf(dashOn, dashOff),
-                                        phase = phaseOffset,
-                                    ),
-                                )
-                            } else if (isCompleted) {
-                                drawLine(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color(0xFF10B981),
-                                            Color(0xFF059669),
-                                        )
-                                    ),
-                                    start = Offset(centerX, 0f),
-                                    end = Offset(centerX, pathHeight),
-                                    strokeWidth = 3f.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            } else {
-                                drawLine(
-                                    color = Color(0xFF334155),
-                                    start = Offset(centerX, 0f),
-                                    end = Offset(centerX, pathHeight),
-                                    strokeWidth = 2f.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
-                                )
-                            }
-                        }
+                                .width(2.5.dp)
+                                .height(52.dp)
+                                .background(
+                                    if (isCompleted || isTransitActive) colors.statusSuccess
+                                    else colors.divider
+                                ),
+                        )
                     }
                 }
 
                 Spacer(Modifier.width(10.dp))
 
+                // Milestone Card (Theme-adaptive: pure white in light theme, dark in dark theme)
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isTransitActive) Color(0xFF131D2E) else Color(0xFF161920),
-                    border = BorderStroke(
-                        width = if (isTransitActive) 1.dp else 0.5.dp,
-                        color = if (isTransitActive) Color(0xFF00D2FF).copy(alpha = 0.5f) else Color(0xFF232732),
-                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(1.dp, colors.divider),
+                    shadowElevation = if (colors.isDark) 0.dp else 1.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (isLast) 4.dp else 14.dp),
+                        .padding(bottom = if (isLast) 2.dp else 12.dp),
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
@@ -564,13 +482,13 @@ fun VahanTimeline(
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                 ),
-                                color = if (isTransitActive) Color(0xFFE2E8F0) else Color.White,
+                                color = colors.text,
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = if (isTransitActive) Color(0xFF0C4A6E) else Color(0xFF1E222B),
+                                color = if (isTransitActive) colors.brandLight else colors.surfaceHighlight,
                             ) {
                                 Text(
                                     text = timeFormat.format(Date(event.timestampMs)),
@@ -578,7 +496,7 @@ fun VahanTimeline(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
-                                    color = if (isTransitActive) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                    color = if (isTransitActive) colors.brand else colors.textSecondary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
@@ -599,7 +517,7 @@ fun VahanTimeline(
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                 ),
-                                color = Color(0xFF94A3B8),
+                                color = colors.textSecondary,
                             )
                         }
 
@@ -612,14 +530,14 @@ fun VahanTimeline(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF00D2FF)),
+                                        .background(colors.brand),
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Live telemetry active · Corridor sync OK",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = Color(0xFF38BDF8),
-                                    fontWeight = FontWeight.Medium,
+                                    text = "In Transit · Freight Corridor Sync Active",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }

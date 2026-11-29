@@ -824,17 +824,17 @@ fun SettingsScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF1E211D),
-                border = BorderStroke(1.dp, colors.brand.copy(alpha = 0.6f)),
-                shadowElevation = 8.dp,
+                color = colors.surfaceElevated,
+                border = BorderStroke(1.dp, colors.brand.copy(alpha = 0.45f)),
+                shadowElevation = if (colors.isDark) 0.dp else 4.dp,
             ) {
                 Text(
                     text = strings.appUpToDate,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 13.5.sp,
                     ),
-                    color = Color.White,
+                    color = colors.text,
                     modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                 )
             }
