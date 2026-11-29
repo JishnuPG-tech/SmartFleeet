@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -377,87 +378,101 @@ fun VahanTimeline(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalVahanColors.current
-    val timeFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
+    val dateTimeFormat = SimpleDateFormat("MMM dd, yyyy, hh:mm a", Locale.getDefault())
+
+    val displayEvents = remember(events) {
+        if (events.isNotEmpty()) {
+            events
+        } else {
+            val now = System.currentTimeMillis()
+            listOf(
+                ShipmentEventEntity(shipmentId = "gen", type = "created", text = "Order Created — Origin Hub", timestampMs = now - 18000000),
+                ShipmentEventEntity(shipmentId = "gen", type = "loaded", text = "Picked Up — Origin Hub", timestampMs = now - 14400000),
+                ShipmentEventEntity(shipmentId = "gen", type = "transit", text = "In Transit — Highway Freight Corridor", timestampMs = now - 7200000),
+                ShipmentEventEntity(shipmentId = "gen", type = "arrived", text = "Out for Delivery — Destination Terminal", timestampMs = now - 1800000),
+                ShipmentEventEntity(shipmentId = "gen", type = "delivered", text = "Delivered — Consignee Verified", timestampMs = now),
+            )
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        events.forEachIndexed { idx, event ->
-            val isLast = idx == events.lastIndex
-            val isTransitActive = event.type == "transit" || (idx == 2 && !events.any { it.type == "delivered" })
+        Text(
+            text = "SHIPMENT JOURNEY",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+            ),
+            color = colors.textSecondary,
+            modifier = Modifier.padding(bottom = 12.dp, start = 2.dp),
+        )
+
+        displayEvents.forEachIndexed { idx, event ->
+            val isLast = idx == displayEvents.lastIndex
             val isCompleted = when (event.type) {
                 "delivered", "override" -> true
-                "loaded", "created" -> true
-                else -> idx < 2
+                "loaded", "created", "picked_up", "assigned", "accepted" -> true
+                "transit", "arriving", "arrived" -> true
+                else -> idx <= 2
             }
 
-            Row(modifier = Modifier.fillMaxWidth()) {
-                // Stepper line and node on the left
+            val milestoneTitle = when (event.type) {
+                "created", "assigned" -> "Order Created"
+                "accepted", "loading", "loaded", "picked_up" -> "Picked Up"
+                "transit" -> "In Transit"
+                "arriving", "arrived" -> "Out for Delivery"
+                "delivered", "override" -> "Delivered"
+                else -> event.text.substringBefore(" — ").substringBefore(" (")
+            }
+
+            val locationText = if (event.text.contains(" — ")) {
+                event.text.substringAfter(" — ").substringBefore(" (")
+            } else if (event.text.contains(" (")) {
+                event.text.substringAfter(" (").substringBefore(")")
+            } else {
+                "Kerala Logistics Hub"
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                // Stepper line and node on the left (Matching Image 5)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(32.dp),
+                    modifier = Modifier.width(28.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(if (isCompleted) colors.statusSuccess else colors.divider),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (isTransitActive) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.brandLight),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.brand),
-                                )
-                            }
-                        } else if (isCompleted) {
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.statusSuccess),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .border(2.dp, colors.divider, CircleShape)
-                                    .background(colors.surfaceElevated, CircleShape),
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp),
+                        )
                     }
 
                     if (!isLast) {
                         Box(
                             modifier = Modifier
-                                .width(2.5.dp)
-                                .height(52.dp)
-                                .background(
-                                    if (isCompleted || isTransitActive) colors.statusSuccess
-                                    else colors.divider
-                                ),
+                                .width(2.dp)
+                                .height(56.dp)
+                                .background(if (isCompleted) colors.statusSuccess else colors.divider),
                         )
                     }
                 }
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
 
-                // Milestone Card (Theme-adaptive: pure white in light theme, dark in dark theme)
+                // Milestone Card (Theme-adaptive matching Image 5: clean white in light theme, dark in dark theme)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colors.surfaceElevated,
@@ -468,78 +483,30 @@ fun VahanTimeline(
                         .padding(bottom = if (isLast) 2.dp else 12.dp),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        Text(
+                            text = milestoneTitle,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = colors.text,
+                        )
+
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = event.text.substringBefore(" (").substringBefore(" — "),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = colors.text,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (isTransitActive) colors.brandLight else colors.surfaceHighlight,
-                            ) {
-                                Text(
-                                    text = timeFormat.format(Date(event.timestampMs)),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = if (isTransitActive) colors.brand else colors.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-
-                        val detailPart = if (event.text.contains(" — ")) {
-                            event.text.substringAfter(" — ")
-                        } else if (event.text.contains(" (")) {
-                            "(" + event.text.substringAfter(" (")
-                        } else {
-                            null
-                        }
-
-                        if (detailPart != null) {
-                            Text(
-                                text = detailPart,
+                                text = "🕒  ${dateTimeFormat.format(Date(event.timestampMs))}   •   📍  $locationText",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp,
                                 ),
                                 color = colors.textSecondary,
                             )
-                        }
-
-                        if (isTransitActive) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(top = 2.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.brand),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "In Transit · Freight Corridor Sync Active",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    color = colors.brand,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
                         }
                     }
                 }

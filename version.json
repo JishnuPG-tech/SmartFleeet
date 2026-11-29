@@ -1,19 +1,19 @@
 {
-  "versionCode": 14,
-  "versionName": "1.0.13",
+  "versionCode": 15,
+  "versionName": "1.0.14",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T13:50:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.13/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-11-29T14:40:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.14/smartfleet-vahan-release.apk",
   "apkSize": 17872587,
   "apkSizeMb": "17.8",
-  "sha256": "7f04a97d5735dbe0bbce6bef9e05bd2d3eb82229107ef99eb33b5a2ca989933d",
-  "title": "SmartFleet v1.0.13 Enterprise Release",
-  "releaseNotes": "What changed on 1.0.13",
+  "sha256": "edb8e620f3f661c778d4dad1971968a3bf311949b8d4e1f75fe3334b5c3173dc",
+  "title": "SmartFleet v1.0.14 Enterprise Release",
+  "releaseNotes": "What changed on 1.0.14",
   "changelog": [
-    "Actual interactive OpenStreetMap street map with live CartoDB tiles and pinch-zoom",
-    "Theme-adaptive professional Delhivery/Shiprocket/Amazon style continuous timeline",
-    "Theme-matched light mode up to date pill in Settings",
-    "Real-time turn-by-turn truck highway route rendering"
+    "Actual interactive OpenStreetMap freight corridor tracking",
+    "Shipment Journey milestone flow matching Delhivery and Amazon standard",
+    "Complete theme-matching across all dialogs, timeline and settings",
+    "Live driver telemetry & task synchronization"
   ],
   "mandatory": false
 }

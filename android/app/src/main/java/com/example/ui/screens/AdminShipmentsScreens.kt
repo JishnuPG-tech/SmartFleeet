@@ -416,7 +416,7 @@ fun AdminShipmentDetailScreen(
                     }
                 }
 
-                // 2. Standalone Google Map & Directions Card (Matching Image 2)
+                // 2. Standalone Google Map & Directions Card (Matching Image 6)
                 SmartFleetMapView(
                     originCity = resolvedOrigin.name,
                     originLat = resolvedOrigin.lat,
@@ -429,6 +429,9 @@ fun AdminShipmentDetailScreen(
                     receiverName = shipment.receiverName,
                     dropAddress = "${resolvedDest.name} Terminal, Kerala",
                     status = shipment.status,
+                    cargoTitle = shipment.cargoTitle,
+                    weightTons = shipment.weightTons,
+                    allowanceAmount = shipment.allowanceAmount,
                 )
 
                 VahanGroupedCard(title = strings.receiverInfoHeader) {
