@@ -300,12 +300,12 @@ fun AdminShipmentDetailScreen(
                 title = {
                     Column {
                         Text(
-                            text = displayDriver,
+                            text = "${strings.tripPrefix} ${shipment.code}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "${strings.tripPrefix} ${shipment.code}",
+                            text = "Driver: $displayDriver · ${shipment.truckPlate?.takeIf { it.isNotBlank() } ?: "Truck Assigned"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             fontWeight = FontWeight.Medium,
@@ -557,8 +557,18 @@ fun AdminShipmentDetailScreen(
                 }
 
                 val resolvedEvents = remember(events, shipment.id, shipment.status, shipment.progress) {
-                    if (events.isNotEmpty()) {
-                        events
+                    val baseList = if (events.isNotEmpty()) {
+                        events.filter { event ->
+                            when (shipment.status) {
+                                "assigned" -> event.type in listOf("assigned", "created")
+                                "accepted" -> event.type in listOf("assigned", "created", "accepted")
+                                "loading" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up")
+                                "transit" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit")
+                                "arriving" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit", "arriving", "arrived")
+                                "delivered" -> true
+                                else -> true
+                            }
+                        }
                     } else {
                         val baseTime = if (shipment.updatedAt > 0) shipment.updatedAt else System.currentTimeMillis()
                         val list = mutableListOf<com.example.data.local.ShipmentEventEntity>()
@@ -595,13 +605,13 @@ fun AdminShipmentDetailScreen(
                                 )
                             )
                         }
-                        // 4. Arrived at Destination
+                        // 4. Arrived at Destination (Only if arriving or delivered)
                         if (shipment.status in listOf("arriving", "delivered")) {
                             list.add(
                                 com.example.data.local.ShipmentEventEntity(
                                     shipmentId = shipment.id,
                                     type = "arriving",
-                                    text = "Arrived at ${shipment.destCity} Terminal destination zone",
+                                    text = "Arrived at ${shipment.destCity} Terminal destination gate",
                                     timestampMs = baseTime - 600_000L,
                                 )
                             )
@@ -612,13 +622,14 @@ fun AdminShipmentDetailScreen(
                                 com.example.data.local.ShipmentEventEntity(
                                     shipmentId = shipment.id,
                                     type = "delivered",
-                                    text = "Delivered & verified via Consignee OTP (${shipment.receiverName})",
+                                    text = "Freight delivered & consignee OTP verified (${shipment.receiverName})",
                                     timestampMs = baseTime,
                                 )
                             )
                         }
                         list
                     }
+                    baseList
                 }
 
                 VahanTimeline(events = resolvedEvents)

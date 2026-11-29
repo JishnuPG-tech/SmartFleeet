@@ -1,19 +1,20 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.15",
+  "versionCode": 17,
+  "versionName": "1.0.16",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T15:00:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.15/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-11-29T16:00:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.16/smartfleet-vahan-release.apk",
   "apkSize": 17872587,
   "apkSizeMb": "17.8",
-  "sha256": "ed5cef17d3cd9af08dd6e44ff6d17ba10485e905e32cbb93517b945f024e8345",
-  "title": "SmartFleet v1.0.15 Enterprise Release",
-  "releaseNotes": "What changed on 1.0.15",
+  "sha256": "380ce915ffbe2b3f7654c1b655e9f75277878d1c8a91002a4b5a1e3064d0f529",
+  "title": "SmartFleet v1.0.16 Heavy Freight Release",
+  "releaseNotes": "What changed on 1.0.16",
   "changelog": [
-    "Watermark-free Esri World Street map raster tiles with clean open view",
-    "Continuous fully connected green stepper line matching Image 3",
-    "Zero generic emojis with clean Material vector icons",
-    "Direct clean SHIPMENT JOURNEY milestone flow"
+    "Dynamic greeting in update sheet matching exact logged-in Admin or Driver name",
+    "Heavy freight logistics lifecycle terminology replacing package delivery terms",
+    "Lifecycle event gating: no premature destination arrival when truck is In Transit",
+    "Full-width location & payload rows eliminating text wrapping and word breaking",
+    "Centered stepper checkmark geometry with continuous gapless green line"
   ],
   "mandatory": false
 }

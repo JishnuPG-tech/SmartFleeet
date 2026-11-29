@@ -652,42 +652,71 @@ private fun DriverShipmentCard(
         HorizontalDivider(color = colors.divider)
         Spacer(Modifier.height(10.dp))
         val shipmentEvents = remember(events, shipment.id, shipment.status) {
-            if (events.isNotEmpty()) {
-                events
+            val baseList = if (events.isNotEmpty()) {
+                events.filter { event ->
+                    when (shipment.status) {
+                        "assigned" -> event.type in listOf("assigned", "created")
+                        "accepted" -> event.type in listOf("assigned", "created", "accepted")
+                        "loading" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up")
+                        "transit" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit")
+                        "arriving" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit", "arriving", "arrived")
+                        "delivered" -> true
+                        else -> true
+                    }
+                }
             } else {
-                listOf(
+                val list = mutableListOf<ShipmentEventEntity>()
+                list.add(
                     ShipmentEventEntity(
                         shipmentId = shipment.id,
-                        type = "created",
+                        type = "assigned",
                         text = "${shipment.originCity} Logistics Terminal — Order booked",
                         timestampMs = shipment.updatedAt - 14400000,
-                    ),
-                    ShipmentEventEntity(
-                        shipmentId = shipment.id,
-                        type = "loaded",
-                        text = "${shipment.originCity} Hub — Picked up & loaded (${shipment.cargoTitle})",
-                        timestampMs = shipment.updatedAt - 7200000,
-                    ),
-                    ShipmentEventEntity(
-                        shipmentId = shipment.id,
-                        type = if (shipment.status in listOf("transit", "arriving", "delivered")) "transit" else "pending",
-                        text = "National Highway Corridor — En route to ${shipment.destCity}",
-                        timestampMs = shipment.updatedAt - 3600000,
-                    ),
-                    ShipmentEventEntity(
-                        shipmentId = shipment.id,
-                        type = if (shipment.status in listOf("arriving", "delivered")) "arrived" else "pending",
-                        text = "${shipment.destCity} Terminal — Arrived at hub",
-                        timestampMs = shipment.updatedAt - 1800000,
-                    ),
-                    ShipmentEventEntity(
-                        shipmentId = shipment.id,
-                        type = if (shipment.status == "delivered") "delivered" else "pending",
-                        text = "${shipment.destCity} Terminal — Delivered to ${shipment.receiverName}",
-                        timestampMs = shipment.updatedAt,
-                    ),
+                    )
                 )
+                if (shipment.status in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
+                    list.add(
+                        ShipmentEventEntity(
+                            shipmentId = shipment.id,
+                            type = "loading",
+                            text = "${shipment.originCity} Hub — Cargo loaded (${shipment.cargoTitle})",
+                            timestampMs = shipment.updatedAt - 7200000,
+                        )
+                    )
+                }
+                if (shipment.status in listOf("transit", "arriving", "delivered")) {
+                    list.add(
+                        ShipmentEventEntity(
+                            shipmentId = shipment.id,
+                            type = "transit",
+                            text = "National Freight Corridor — En route to ${shipment.destCity}",
+                            timestampMs = shipment.updatedAt - 3600000,
+                        )
+                    )
+                }
+                if (shipment.status in listOf("arriving", "delivered")) {
+                    list.add(
+                        ShipmentEventEntity(
+                            shipmentId = shipment.id,
+                            type = "arriving",
+                            text = "${shipment.destCity} Terminal — Arrived at hub gate",
+                            timestampMs = shipment.updatedAt - 1800000,
+                        )
+                    )
+                }
+                if (shipment.status == "delivered") {
+                    list.add(
+                        ShipmentEventEntity(
+                            shipmentId = shipment.id,
+                            type = "delivered",
+                            text = "${shipment.destCity} Terminal — Freight delivered to ${shipment.receiverName}",
+                            timestampMs = shipment.updatedAt,
+                        )
+                    )
+                }
+                list
             }
+            baseList
         }
         VahanTimeline(events = shipmentEvents)
     }

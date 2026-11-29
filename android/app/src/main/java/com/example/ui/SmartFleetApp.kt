@@ -140,13 +140,20 @@ fun SmartFleetApp(
         }
 
         val currentUser = state.currentUser
+        val activeUserName = when {
+            currentUser != null && currentUser.name.isNotBlank() -> currentUser.name.trim()
+            state.preferences.loggedInUserId != null -> {
+                state.users.firstOrNull { it.id == state.preferences.loggedInUserId }?.name?.trim() ?: ""
+            }
+            else -> ""
+        }
 
         otaUpdate?.let { update ->
             OtaUpdateDialog(
                 updateInfo = update,
                 downloadProgress = otaProgress,
                 downloadedFile = otaFile,
-                userName = currentUser?.name ?: "Jishnu P G",
+                userName = activeUserName,
                 onDownloadAndInstall = {
                     coroutineScope.launch {
                         OtaUpdateManager.downloadUpdate(

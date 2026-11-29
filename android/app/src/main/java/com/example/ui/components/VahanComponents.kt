@@ -390,11 +390,9 @@ fun VahanTimeline(
         } else {
             val now = System.currentTimeMillis()
             listOf(
-                ShipmentEventEntity(shipmentId = "gen", type = "created", text = "Order Created — Origin Hub", timestampMs = now - 18000000),
-                ShipmentEventEntity(shipmentId = "gen", type = "loaded", text = "Picked Up — Origin Hub", timestampMs = now - 14400000),
-                ShipmentEventEntity(shipmentId = "gen", type = "transit", text = "In Transit — Highway Freight Corridor", timestampMs = now - 7200000),
-                ShipmentEventEntity(shipmentId = "gen", type = "arrived", text = "Out for Delivery — Destination Terminal", timestampMs = now - 1800000),
-                ShipmentEventEntity(shipmentId = "gen", type = "delivered", text = "Delivered — Consignee Verified", timestampMs = now),
+                ShipmentEventEntity(shipmentId = "gen", type = "assigned", text = "Origin Freight Terminal — Load Dispatched & Assigned", timestampMs = now - 14400000),
+                ShipmentEventEntity(shipmentId = "gen", type = "loading", text = "Origin Logistics Hub — Cargo Loaded & Container Sealed", timestampMs = now - 10800000),
+                ShipmentEventEntity(shipmentId = "gen", type = "transit", text = "National Freight Corridor — In Transit (Highway En Route)", timestampMs = now - 3600000),
             )
         }
     }
@@ -416,28 +414,23 @@ fun VahanTimeline(
 
         displayEvents.forEachIndexed { idx, event ->
             val isLast = idx == displayEvents.lastIndex
-            val isCompleted = when (event.type) {
-                "delivered", "override" -> true
-                "loaded", "created", "picked_up", "assigned", "accepted" -> true
-                "transit", "arriving", "arrived" -> true
-                else -> idx <= 2
-            }
+            val isCurrent = isLast
 
             val milestoneTitle = when (event.type) {
-                "created", "assigned" -> "Order Created"
-                "accepted", "loading", "loaded", "picked_up" -> "Picked Up"
+                "created", "assigned" -> "Order Dispatched"
+                "accepted", "loading", "loaded", "picked_up" -> "Cargo Loaded"
                 "transit" -> "In Transit"
-                "arriving", "arrived" -> "Out for Delivery"
-                "delivered", "override" -> "Delivered"
+                "arriving", "arrived" -> "Arrived at Terminal"
+                "delivered", "override" -> "Freight Delivered"
                 else -> event.text.substringBefore(" — ").substringBefore(" (")
             }
 
-            val locationText = if (event.text.contains(" — ")) {
-                event.text.substringAfter(" — ").substringBefore(" (")
-            } else if (event.text.contains(" (")) {
-                event.text.substringAfter(" (").substringBefore(")")
+            val detailText = if (event.text.contains(" — ")) {
+                val before = event.text.substringBefore(" — ").trim()
+                val after = event.text.substringAfter(" — ").trim()
+                if (after.isNotBlank()) "$before · $after" else before
             } else {
-                "Kerala Logistics Hub"
+                event.text.trim()
             }
 
             Row(
@@ -455,7 +448,7 @@ fun VahanTimeline(
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val centerX = size.width / 2f
-                        val nodeCenterY = 10.dp.toPx()
+                        val nodeCenterY = 22.dp.toPx()
 
                         if (idx > 0) {
                             drawLine(
@@ -478,9 +471,10 @@ fun VahanTimeline(
 
                     Box(
                         modifier = Modifier
+                            .padding(top = 12.dp)
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(if (isCompleted) colors.statusSuccess else colors.divider),
+                            .background(colors.statusSuccess),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -494,7 +488,7 @@ fun VahanTimeline(
 
                 Spacer(Modifier.width(12.dp))
 
-                // Milestone Card (Theme-adaptive matching Image 3: clean white in light theme, dark in dark theme)
+                // Milestone Card (Theme-adaptive: clean white in light theme, dark in dark theme)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colors.surfaceElevated,
@@ -506,21 +500,71 @@ fun VahanTimeline(
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = milestoneTitle,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = colors.text,
-                        )
+                        // Title Row with ACTIVE badge
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = milestoneTitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = colors.text,
+                            )
+                            if (isCurrent) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = colors.brandLight,
+                                ) {
+                                    Text(
+                                        text = "ACTIVE",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = colors.brand,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
 
-                        // Clean vector metadata row without ANY emojis (matching Image 3)
+                        // Full-width Detail / Location row (NEVER crushed or word-broken)
+                        if (detailText.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Place,
+                                    contentDescription = null,
+                                    tint = colors.brand,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .padding(top = 1.5.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = detailText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.5.sp,
+                                    ),
+                                    color = colors.text,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        // Timestamp Row with Clean Canvas Clock Vector (Zero Emojis)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Canvas(modifier = Modifier.size(12.dp)) {
                                 val r = size.minDimension / 2f
@@ -545,29 +589,9 @@ fun VahanTimeline(
                                     cap = StrokeCap.Round,
                                 )
                             }
-                            Spacer(Modifier.width(5.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = dateTimeFormat.format(Date(event.timestampMs)),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 15.sp,
-                                ),
-                                color = colors.textSecondary,
-                            )
-                            Text(
-                                text = "  •  ",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = colors.textTertiary,
-                            )
-                            Icon(
-                                imageVector = Icons.Filled.Place,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                text = locationText,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 11.5.sp,
                                     lineHeight = 15.sp,

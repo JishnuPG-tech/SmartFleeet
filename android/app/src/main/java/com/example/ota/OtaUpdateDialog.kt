@@ -49,7 +49,7 @@ fun OtaUpdateDialog(
     updateInfo: UpdateInfo,
     downloadProgress: Float?,
     downloadedFile: File?,
-    userName: String = "Jishnu PG",
+    userName: String = "",
     onDownloadAndInstall: () -> Unit,
     onInstallNow: (File) -> Unit,
     onDismiss: () -> Unit,
@@ -117,8 +117,9 @@ fun OtaUpdateDialog(
                             )
                         }
                         Spacer(Modifier.width(14.dp))
+                        val greeting = if (userName.isNotBlank()) "Update available, ${userName.trim()}!" else "Update available!"
                         Text(
-                            text = "Update available, $userName!",
+                            text = greeting,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,

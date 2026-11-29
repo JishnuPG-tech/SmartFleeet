@@ -69,7 +69,7 @@ object SmartFleetSeedData {
                 UserEntity(
                     id = "c0000000-0000-0000-0000-000000000001",
                     role = "admin",
-                    name = "Jishnu PG (Admin)",
+                    name = "Jishnu PG",
                     phone = "9847012345",
                     email = "jishnupg2005@gmail.com",
                     pinHash = "Jishnu2005",
