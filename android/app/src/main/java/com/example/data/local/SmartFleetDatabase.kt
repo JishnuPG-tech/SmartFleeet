@@ -125,6 +125,31 @@ object SmartFleetSeedData {
                 syncPending = false,
             )
             dao.upsertShipment(initialShipment)
+            val seedNow = System.currentTimeMillis()
+            dao.insertEvent(
+                ShipmentEventEntity(
+                    shipmentId = "SHP-2026-001",
+                    type = "assigned",
+                    text = "Kochi Logistics Hub — Dispatched & Assigned to Jishnu (KL-07-CD-5678)",
+                    timestampMs = seedNow - 14_400_000L,
+                )
+            )
+            dao.insertEvent(
+                ShipmentEventEntity(
+                    shipmentId = "SHP-2026-001",
+                    type = "loading",
+                    text = "Cargo loaded (Container Electronics, 18.5 T) at Kochi Terminal",
+                    timestampMs = seedNow - 10_800_000L,
+                )
+            )
+            dao.insertEvent(
+                ShipmentEventEntity(
+                    shipmentId = "SHP-2026-001",
+                    type = "transit",
+                    text = "In Transit on NH-66 Freight Corridor (52% completed · 96 km covered)",
+                    timestampMs = seedNow - 3_600_000L,
+                )
+            )
         }
     }
 }

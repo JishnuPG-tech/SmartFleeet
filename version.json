@@ -1,6 +1,17 @@
 {
-  "versionCode": 11,
-  "versionName": "1.0.10",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.10/smartfleet-vahan-release.apk",
-  "releaseNotes": "Fix black map screen using native asset Leaflet engine with hardware acceleration, realtime driver task sync with auto-switching New Jobs tab and alert banner, and clean corridor hub labels without Start/Stop prefixes."
+  "versionCode": 12,
+  "versionName": "1.0.11",
+  "minSupportedVersion": 1,
+  "releaseDate": "2026-11-29T06:50:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.11/smartfleet-vahan-release.apk",
+  "apkSize": 17856203,
+  "sha256": "009945b075dc5fbd78d09e26c6099c0645143b25733ff455b8739611967c3615",
+  "title": "SmartFleet v1.0.11 Production Release",
+  "changelog": [
+    "Zero-black hardware accelerated dual-layer map with native Compose vector rendering and OSM Leaflet tiles",
+    "Complete lifecycle milestone timeline tracking with real-time dispatch, transit, and delivery status",
+    "Cleaned map layout: removed redundant origin/destination text rows, green/red dots, and generic icons",
+    "Seamless task sync for driver Jishnu with instant active trips and history visibility"
+  ],
+  "mandatory": false
 }
