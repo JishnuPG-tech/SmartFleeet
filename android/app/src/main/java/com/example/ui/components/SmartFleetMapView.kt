@@ -4,7 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -24,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.Button
@@ -73,11 +76,12 @@ private fun buildMapHtml(
     val labelBg = if (isDark) "#1F2937" else "#FFFFFF"
     val labelText = if (isDark) "#F9FAFB" else "#111827"
     val labelBorder = if (isDark) "#374151" else "#E2E8F0"
-    val polyColor = "#F97316"
-    val polyCasing = if (isDark) "#C2410C" else "#EA580C"
+    val polyColor = "#10B981" // Emerald freight line
+    val polyCasing = if (isDark) "#064E3B" else "#047857"
 
     val safeOrigin = originCity.replace("'", "")
     val safeDest = destCity.replace("'", "")
+    val safePlate = truckPlate.replace("'", "")
 
     return """<!DOCTYPE html>
 <html>
@@ -103,6 +107,10 @@ private fun buildMapHtml(
       top: 0;
       left: 0;
       z-index: 1;
+      background: $bgHex;
+    }
+    .leaflet-container {
+      background: $bgHex !important;
     }
     /* Starting dot: Green (#10B981) */
     .hub-pin-start {
@@ -111,7 +119,7 @@ private fun buildMapHtml(
       border-radius: 50%;
       width: 18px;
       height: 18px;
-      box-shadow: 0 2px 8px rgba(16,185,129,0.5);
+      box-shadow: 0 2px 8px rgba(16,185,129,0.6);
     }
     /* Ending dot: Red (#EF4444) */
     .hub-pin-dest {
@@ -120,7 +128,7 @@ private fun buildMapHtml(
       border-radius: 50%;
       width: 18px;
       height: 18px;
-      box-shadow: 0 2px 8px rgba(239,68,68,0.5);
+      box-shadow: 0 2px 8px rgba(239,68,68,0.6);
     }
     .hub-label {
       background: $labelBg !important;
@@ -130,10 +138,10 @@ private fun buildMapHtml(
       padding: 3px 8px !important;
       font-size: 11px !important;
       font-weight: 700 !important;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25) !important;
       white-space: nowrap !important;
     }
-    /* Live Moving Truck Marker with Pulse */
+    /* Live Moving Truck Marker with Pulse Radar */
     .live-truck-wrapper {
       position: relative;
       width: 44px;
@@ -147,7 +155,7 @@ private fun buildMapHtml(
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: rgba(15, 118, 110, 0.35);
+      background: rgba(16, 185, 129, 0.35);
       animation: truck-radar 2s infinite ease-out;
       pointer-events: none;
     }
@@ -158,7 +166,7 @@ private fun buildMapHtml(
     .live-truck-badge {
       width: 26px;
       height: 26px;
-      background: #0F766E;
+      background: #047857;
       border: 2px solid #FFFFFF;
       border-radius: 50%;
       display: flex;
@@ -183,11 +191,18 @@ private fun buildMapHtml(
     var destCity = '$safeDest';
     var liveLat = ${liveLat ?: "null"};
     var liveLng = ${liveLng ?: "null"};
+    var mapInstance = null;
 
     function initMap() {
-      if (typeof L === 'undefined') return;
+      if (mapInstance) return;
+      if (typeof L === 'undefined') {
+        console.error('Leaflet is not defined!');
+        return;
+      }
+      var container = document.getElementById('map');
+      if (!container) return;
 
-      var map = L.map('map', {
+      mapInstance = L.map('map', {
         zoomControl: false,
         attributionControl: false,
         fadeAnimation: true,
@@ -199,9 +214,9 @@ private fun buildMapHtml(
         attribution: ''
       });
       tiles.on('tileerror', function() {
-        L.tileLayer('$fallbackUrl', { maxZoom: 19, attribution: '' }).addTo(map);
+        L.tileLayer('$fallbackUrl', { maxZoom: 19, attribution: '' }).addTo(mapInstance);
       });
-      tiles.addTo(map);
+      tiles.addTo(mapInstance);
 
       var startPt = [originLat, originLng];
       var endPt = [destLat, destLng];
@@ -212,7 +227,7 @@ private fun buildMapHtml(
         iconSize: [18, 18],
         iconAnchor: [9, 9]
       });
-      var startMarker = L.marker(startPt, { icon: startIcon }).addTo(map);
+      var startMarker = L.marker(startPt, { icon: startIcon }).addTo(mapInstance);
       startMarker.bindTooltip(originCity, {
         permanent: true,
         direction: 'top',
@@ -226,7 +241,7 @@ private fun buildMapHtml(
         iconSize: [18, 18],
         iconAnchor: [9, 9]
       });
-      var destMarker = L.marker(endPt, { icon: destIcon }).addTo(map);
+      var destMarker = L.marker(endPt, { icon: destIcon }).addTo(mapInstance);
       destMarker.bindTooltip(destCity, {
         permanent: true,
         direction: 'bottom',
@@ -238,12 +253,12 @@ private fun buildMapHtml(
       if (liveLat && liveLng) {
         var truckIcon = L.divIcon({
           className: 'live-truck-wrapper',
-          html: '<div class="live-truck-pulse"></div><div class="live-truck-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg></div>',
+          html: '<div class=\"live-truck-pulse\"></div><div class=\"live-truck-badge\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"3\" width=\"15\" height=\"13\"></rect><polygon points=\"16 8 20 8 23 11 23 16 16 16 16 8\"></polygon><circle cx=\"5.5\" cy=\"18.5\" r=\"2.5\"></circle><circle cx=\"18.5\" cy=\"18.5\" r=\"2.5\"></circle></svg></div>',
           iconSize: [44, 44],
           iconAnchor: [22, 22]
         });
-        var truckMarker = L.marker([liveLat, liveLng], { icon: truckIcon, zIndexOffset: 1000 }).addTo(map);
-        truckMarker.bindTooltip('$truckPlate (Live · $progressPercent% en route)', {
+        var truckMarker = L.marker([liveLat, liveLng], { icon: truckIcon, zIndexOffset: 1000 }).addTo(mapInstance);
+        truckMarker.bindTooltip('$safePlate (Live · $progressPercent% en route)', {
           permanent: true,
           direction: 'top',
           className: 'hub-label',
@@ -251,7 +266,7 @@ private fun buildMapHtml(
         });
       }
 
-      // Smooth highway points
+      // Highway points (smooth corridor)
       var midLat = (originLat + destLat) / 2.0;
       var midLng = (originLng + destLng) / 2.0;
       var dLat = destLat - originLat;
@@ -267,10 +282,10 @@ private fun buildMapHtml(
       var highwayCasing = L.polyline(highwayPoints, {
         color: '$polyCasing',
         weight: 6,
-        opacity: 0.45,
+        opacity: 0.5,
         lineCap: 'round',
         lineJoin: 'round'
-      }).addTo(map);
+      }).addTo(mapInstance);
 
       var highwayLine = L.polyline(highwayPoints, {
         color: '$polyColor',
@@ -278,29 +293,29 @@ private fun buildMapHtml(
         opacity: 0.95,
         lineCap: 'round',
         lineJoin: 'round'
-      }).addTo(map);
+      }).addTo(mapInstance);
 
       var ptsToFit = [startPt, endPt];
       if (liveLat && liveLng) ptsToFit.push([liveLat, liveLng]);
-      map.fitBounds(L.latLngBounds(ptsToFit), { padding: [40, 40], maxZoom: 14 });
+      mapInstance.fitBounds(L.latLngBounds(ptsToFit), { padding: [40, 40], maxZoom: 14 });
 
       // Live OSRM highway routing query
       var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + originLng + ',' + originLat + ';' + destLng + ',' + destLat + '?overview=full&geometries=geojson';
       fetch(osrmUrl)
         .then(function(r) { return r.json(); })
         .then(function(data) {
-          if (data && data.routes && data.routes.length > 0) {
+          if (data && data.routes && data.routes.length > 0 && mapInstance) {
             var coords = data.routes[0].geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
-            map.removeLayer(highwayCasing);
-            map.removeLayer(highwayLine);
+            mapInstance.removeLayer(highwayCasing);
+            mapInstance.removeLayer(highwayLine);
 
             L.polyline(coords, {
               color: '$polyCasing',
               weight: 6,
-              opacity: 0.45,
+              opacity: 0.5,
               lineCap: 'round',
               lineJoin: 'round'
-            }).addTo(map);
+            }).addTo(mapInstance);
 
             var routePoly = L.polyline(coords, {
               color: '$polyColor',
@@ -308,23 +323,25 @@ private fun buildMapHtml(
               opacity: 0.95,
               lineCap: 'round',
               lineJoin: 'round'
-            }).addTo(map);
+            }).addTo(mapInstance);
 
-            map.fitBounds(routePoly.getBounds(), { padding: [40, 40], maxZoom: 14 });
+            mapInstance.fitBounds(routePoly.getBounds(), { padding: [40, 40], maxZoom: 14 });
           }
         })
         .catch(function(e) {});
 
-      setTimeout(function() { map.invalidateSize(); }, 200);
-      setTimeout(function() { map.invalidateSize(); }, 600);
-      setTimeout(function() { map.invalidateSize(); }, 1200);
+      setTimeout(function() { if (mapInstance) mapInstance.invalidateSize(); }, 150);
+      setTimeout(function() { if (mapInstance) mapInstance.invalidateSize(); }, 500);
+      setTimeout(function() { if (mapInstance) mapInstance.invalidateSize(); }, 1200);
     }
 
-    if (document.readyState === 'complete') {
-      initMap();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMap);
     } else {
-      window.addEventListener('load', initMap);
+      initMap();
     }
+    setTimeout(initMap, 200);
+    setTimeout(initMap, 600);
   </script>
 </body>
 </html>"""
@@ -405,28 +422,57 @@ fun SmartFleetMapView(
                     .fillMaxWidth()
                     .height(260.dp)
                     .clip(RoundedCornerShape(18.dp))
+                    .background(if (colors.isDark) Color(0xFF111827) else Color(0xFFF8FAFC)),
             ) {
+                val tagKey = "$originCity-$destCity-$originLat-$destLat-$liveTruckLat-$liveTruckLng-$progressPct-${colors.isDark}"
+
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            settings.setSupportZoom(true)
-                            settings.builtInZoomControls = false
-                            setBackgroundColor(0)
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                            setBackgroundColor(android.graphics.Color.parseColor(if (colors.isDark) "#111827" else "#F8FAFC"))
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                allowFileAccess = true
+                                allowContentAccess = true
+                                allowFileAccessFromFileURLs = true
+                                allowUniversalAccessFromFileURLs = true
+                                loadWithOverviewMode = true
+                                useWideViewPort = true
+                                setSupportZoom(false)
+                                builtInZoomControls = false
+                                displayZoomControls = false
+                                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                                userAgentString = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 SmartFleet/1.0"
+                            }
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                    Log.d("SmartFleetMap", "${consoleMessage?.message()} [line: ${consoleMessage?.lineNumber()}]")
+                                    return true
+                                }
+                            }
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
-                                    view?.evaluateJavascript("if (typeof initMap === 'function') { initMap(); }", null)
+                                    view?.evaluateJavascript("if (typeof initMap === 'function') { initMap(); } if (typeof mapInstance !== 'undefined' && mapInstance) { mapInstance.invalidateSize(); }", null)
                                 }
                             }
-                            loadDataWithBaseURL("https://appassets.androidplatform.net", mapHtml, "text/html", "UTF-8", null)
+                            tag = tagKey
+                            loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
                         }
                     },
                     update = { webView ->
-                        webView.loadDataWithBaseURL("https://appassets.androidplatform.net", mapHtml, "text/html", "UTF-8", null)
+                        val currentTag = webView.tag as? String
+                        if (currentTag != tagKey) {
+                            webView.tag = tagKey
+                            webView.loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
