@@ -1,20 +1,19 @@
 {
-  "versionCode": 17,
-  "versionName": "1.0.16",
+  "versionCode": 18,
+  "versionName": "1.0.17",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-29T16:00:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.16/smartfleet-vahan-release.apk",
-  "apkSize": 17872587,
+  "releaseDate": "2026-11-30T12:40:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.17/smartfleet-vahan-release.apk",
+  "apkSize": 17872591,
   "apkSizeMb": "17.8",
-  "sha256": "380ce915ffbe2b3f7654c1b655e9f75277878d1c8a91002a4b5a1e3064d0f529",
-  "title": "SmartFleet v1.0.16 Heavy Freight Release",
-  "releaseNotes": "What changed on 1.0.16",
+  "sha256": "a68f60179d9fa10b672fd2dd950320fd56a10530b114f84f2141973e71feab39",
+  "title": "SmartFleet v1.0.17 Realtime Tracking Release",
+  "releaseNotes": "What changed on 1.0.17",
   "changelog": [
-    "Dynamic greeting in update sheet matching exact logged-in Admin or Driver name",
-    "Heavy freight logistics lifecycle terminology replacing package delivery terms",
-    "Lifecycle event gating: no premature destination arrival when truck is In Transit",
-    "Full-width location & payload rows eliminating text wrapping and word breaking",
-    "Centered stepper checkmark geometry with continuous gapless green line"
+    "Green starting dot and red ending dot on the map",
+    "Live real-time truck tracking marker with radar pulse on corridor",
+    "Removed Kochi dispatched and Kozhikode arrival texts below map",
+    "Strict physical progress tracking: In Transit active, arrival blocked when under 90%"
   ],
   "mandatory": false
 }

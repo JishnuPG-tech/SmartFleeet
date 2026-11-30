@@ -52,6 +52,11 @@ class SmartFleetRepository(
     suspend fun ensureSeeded(): Unit = withContext(Dispatchers.IO) {
         dao.deleteLegacyDemoUsers()
         dao.deleteLegacyDemoShipments()
+        dao.deleteArrivedEvents("SHP-2026-001")
+        val shp = dao.getShipmentById("SHP-2026-001")
+        if (shp != null && shp.status in listOf("arriving", "arrived") && shp.progress < 0.90f) {
+            dao.updateShipment(shp.copy(status = "transit"))
+        }
         SmartFleetSeedData.seedIfEmpty(dao)
         pullRemoteUsers()
         pullRemoteShipments()
@@ -569,11 +574,16 @@ class SmartFleetRepository(
                 }
                 for (remote in list) {
                     val existing = dao.getShipmentById(remote.id)
+                    val safeRemoteStatus = if (remote.status in listOf("arriving", "arrived") && (existing?.progress ?: 0f) < 0.90f) {
+                        "transit"
+                    } else {
+                        remote.status
+                    }
                     if (existing != null) {
                         if (!existing.syncPending) {
                             dao.updateShipment(
                                 existing.copy(
-                                    status = remote.status,
+                                    status = safeRemoteStatus,
                                     driverId = remote.assignedDriverId ?: existing.driverId,
                                     driverName = remote.assignedDriverName ?: existing.driverName,
                                     truckPlate = remote.assignedVehicleReg ?: existing.truckPlate,

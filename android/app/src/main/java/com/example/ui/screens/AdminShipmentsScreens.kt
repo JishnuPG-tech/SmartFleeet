@@ -346,6 +346,12 @@ fun AdminShipmentDetailScreen(
                     shipment.destCity.ifBlank { shipment.destCode }
                 )
 
+                val effectiveStatus = if (shipment.status in listOf("arriving", "arrived") && shipment.progress < 0.90f) {
+                    "transit"
+                } else {
+                    shipment.status
+                }
+
                 // 1. Route Corridor Card
                 VahanGroupedCard(
                     title = displayDriver,
@@ -358,7 +364,7 @@ fun AdminShipmentDetailScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Spacer(Modifier.width(6.dp))
-                            VahanStatusChip(status = shipment.status)
+                            VahanStatusChip(status = effectiveStatus)
                         }
                     },
                 ) {
@@ -416,7 +422,7 @@ fun AdminShipmentDetailScreen(
                     }
                 }
 
-                // 2. Standalone Google Map & Directions Card (Matching Image 6)
+                // 2. Standalone Street Map with Live Realtime Tracking & Driving Directions
                 SmartFleetMapView(
                     originCity = resolvedOrigin.name,
                     originLat = resolvedOrigin.lat,
@@ -426,9 +432,11 @@ fun AdminShipmentDetailScreen(
                     destLng = resolvedDest.lng,
                     currentLat = shipment.lastLat,
                     currentLng = shipment.lastLng,
+                    truckPlate = shipment.truckPlate?.takeIf { it.isNotBlank() } ?: "KL-07-CD-5678",
+                    progress = shipment.progress,
                     receiverName = shipment.receiverName,
                     dropAddress = "${resolvedDest.name} Terminal, Kerala",
-                    status = shipment.status,
+                    status = effectiveStatus,
                     cargoTitle = shipment.cargoTitle,
                     weightTons = shipment.weightTons,
                     allowanceAmount = shipment.allowanceAmount,
@@ -556,10 +564,10 @@ fun AdminShipmentDetailScreen(
                     }
                 }
 
-                val resolvedEvents = remember(events, shipment.id, shipment.status, shipment.progress) {
+                val resolvedEvents = remember(events, shipment.id, effectiveStatus, shipment.progress) {
                     val baseList = if (events.isNotEmpty()) {
                         events.filter { event ->
-                            when (shipment.status) {
+                            when (effectiveStatus) {
                                 "assigned" -> event.type in listOf("assigned", "created")
                                 "accepted" -> event.type in listOf("assigned", "created", "accepted")
                                 "loading" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up")
@@ -582,7 +590,7 @@ fun AdminShipmentDetailScreen(
                             )
                         )
                         // 2. Loading
-                        if (shipment.status in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
+                        if (effectiveStatus in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
                             list.add(
                                 com.example.data.local.ShipmentEventEntity(
                                     shipmentId = shipment.id,
@@ -593,7 +601,7 @@ fun AdminShipmentDetailScreen(
                             )
                         }
                         // 3. Transit / En route
-                        if (shipment.status in listOf("transit", "arriving", "delivered")) {
+                        if (effectiveStatus in listOf("transit", "arriving", "delivered")) {
                             val percent = (shipment.progress * 100).toInt()
                             val coveredKm = (shipment.totalDistanceKm * shipment.progress).toInt()
                             list.add(
@@ -605,8 +613,8 @@ fun AdminShipmentDetailScreen(
                                 )
                             )
                         }
-                        // 4. Arrived at Destination (Only if arriving or delivered)
-                        if (shipment.status in listOf("arriving", "delivered")) {
+                        // 4. Arrived at Destination (Only if effectiveStatus is arriving or delivered)
+                        if (effectiveStatus in listOf("arriving", "delivered")) {
                             list.add(
                                 com.example.data.local.ShipmentEventEntity(
                                     shipmentId = shipment.id,
@@ -617,7 +625,7 @@ fun AdminShipmentDetailScreen(
                             )
                         }
                         // 5. Delivered
-                        if (shipment.status == "delivered") {
+                        if (effectiveStatus == "delivered") {
                             list.add(
                                 com.example.data.local.ShipmentEventEntity(
                                     shipmentId = shipment.id,

@@ -72,6 +72,9 @@ interface SmartFleetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEvents(events: List<ShipmentEventEntity>)
 
+    @Query("DELETE FROM shipment_events WHERE shipmentId = :shipmentId AND type IN ('arriving', 'arrived')")
+    suspend fun deleteArrivedEvents(shipmentId: String)
+
     // Proof of Delivery
     @Query("SELECT * FROM pod_records")
     fun observeAllPodRecords(): Flow<List<PodRecordEntity>>

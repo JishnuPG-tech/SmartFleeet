@@ -460,7 +460,12 @@ private fun DriverShipmentCard(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val isArriving = shipment.status == "arriving"
+    val effectiveStatus = if (shipment.status in listOf("arriving", "arrived") && shipment.progress < 0.90f) {
+        "transit"
+    } else {
+        shipment.status
+    }
+    val isArriving = effectiveStatus == "arriving"
     val displayTitle = shipment.driverName?.takeIf { it.isNotBlank() } ?: strings.driverActiveTrip
     VahanGroupedCard(
         title = displayTitle,
@@ -473,7 +478,7 @@ private fun DriverShipmentCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.width(6.dp))
-                VahanStatusChip(status = shipment.status)
+                VahanStatusChip(status = effectiveStatus)
             }
         },
         modifier = if (isArriving) {
@@ -651,10 +656,10 @@ private fun DriverShipmentCard(
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = colors.divider)
         Spacer(Modifier.height(10.dp))
-        val shipmentEvents = remember(events, shipment.id, shipment.status) {
+        val shipmentEvents = remember(events, shipment.id, effectiveStatus) {
             val baseList = if (events.isNotEmpty()) {
                 events.filter { event ->
-                    when (shipment.status) {
+                    when (effectiveStatus) {
                         "assigned" -> event.type in listOf("assigned", "created")
                         "accepted" -> event.type in listOf("assigned", "created", "accepted")
                         "loading" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up")
@@ -674,7 +679,7 @@ private fun DriverShipmentCard(
                         timestampMs = shipment.updatedAt - 14400000,
                     )
                 )
-                if (shipment.status in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
+                if (effectiveStatus in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
                     list.add(
                         ShipmentEventEntity(
                             shipmentId = shipment.id,
@@ -684,7 +689,7 @@ private fun DriverShipmentCard(
                         )
                     )
                 }
-                if (shipment.status in listOf("transit", "arriving", "delivered")) {
+                if (effectiveStatus in listOf("transit", "arriving", "delivered")) {
                     list.add(
                         ShipmentEventEntity(
                             shipmentId = shipment.id,
@@ -694,7 +699,7 @@ private fun DriverShipmentCard(
                         )
                     )
                 }
-                if (shipment.status in listOf("arriving", "delivered")) {
+                if (effectiveStatus in listOf("arriving", "delivered")) {
                     list.add(
                         ShipmentEventEntity(
                             shipmentId = shipment.id,
@@ -704,7 +709,7 @@ private fun DriverShipmentCard(
                         )
                     )
                 }
-                if (shipment.status == "delivered") {
+                if (effectiveStatus == "delivered") {
                     list.add(
                         ShipmentEventEntity(
                             shipmentId = shipment.id,

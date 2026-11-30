@@ -57,6 +57,10 @@ private fun buildMapHtml(
     destLng: Double,
     originCity: String,
     destCity: String,
+    liveLat: Double?,
+    liveLng: Double?,
+    truckPlate: String,
+    progressPercent: Int,
     isDark: Boolean,
 ): String {
     val bgHex = if (isDark) "#111827" else "#F8FAFC"
@@ -69,7 +73,7 @@ private fun buildMapHtml(
     val labelBg = if (isDark) "#1F2937" else "#FFFFFF"
     val labelText = if (isDark) "#F9FAFB" else "#111827"
     val labelBorder = if (isDark) "#374151" else "#E2E8F0"
-    val polyColor = "#F97316" // Orange route curve matching Image 6
+    val polyColor = "#F97316"
     val polyCasing = if (isDark) "#C2410C" else "#EA580C"
 
     val safeOrigin = originCity.replace("'", "")
@@ -100,21 +104,23 @@ private fun buildMapHtml(
       left: 0;
       z-index: 1;
     }
+    /* Starting dot: Green (#10B981) */
     .hub-pin-start {
-      background: #F97316;
-      border: 3px solid #FFFFFF;
-      border-radius: 50%;
-      width: 18px;
-      height: 18px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-    }
-    .hub-pin-dest {
       background: #10B981;
       border: 3px solid #FFFFFF;
       border-radius: 50%;
       width: 18px;
       height: 18px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      box-shadow: 0 2px 8px rgba(16,185,129,0.5);
+    }
+    /* Ending dot: Red (#EF4444) */
+    .hub-pin-dest {
+      background: #EF4444;
+      border: 3px solid #FFFFFF;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      box-shadow: 0 2px 8px rgba(239,68,68,0.5);
     }
     .hub-label {
       background: $labelBg !important;
@@ -126,6 +132,40 @@ private fun buildMapHtml(
       font-weight: 700 !important;
       box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
       white-space: nowrap !important;
+    }
+    /* Live Moving Truck Marker with Pulse */
+    .live-truck-wrapper {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .live-truck-pulse {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(15, 118, 110, 0.35);
+      animation: truck-radar 2s infinite ease-out;
+      pointer-events: none;
+    }
+    @keyframes truck-radar {
+      0% { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    .live-truck-badge {
+      width: 26px;
+      height: 26px;
+      background: #0F766E;
+      border: 2px solid #FFFFFF;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+      z-index: 2;
     }
   </style>
   <script>
@@ -141,6 +181,8 @@ private fun buildMapHtml(
     var destLng = $destLng;
     var originCity = '$safeOrigin';
     var destCity = '$safeDest';
+    var liveLat = ${liveLat ?: "null"};
+    var liveLng = ${liveLng ?: "null"};
 
     function initMap() {
       if (typeof L === 'undefined') return;
@@ -164,6 +206,7 @@ private fun buildMapHtml(
       var startPt = [originLat, originLng];
       var endPt = [destLat, destLng];
 
+      // Starting Green Dot
       var startIcon = L.divIcon({
         className: 'hub-pin-start',
         iconSize: [18, 18],
@@ -177,6 +220,7 @@ private fun buildMapHtml(
         offset: [0, -10]
       });
 
+      // Ending Red Dot
       var destIcon = L.divIcon({
         className: 'hub-pin-dest',
         iconSize: [18, 18],
@@ -190,12 +234,28 @@ private fun buildMapHtml(
         offset: [0, 10]
       });
 
-      // Intermediate road waypoints calculation (smooth highway curve)
+      // Live Truck Marker on Corridor
+      if (liveLat && liveLng) {
+        var truckIcon = L.divIcon({
+          className: 'live-truck-wrapper',
+          html: '<div class="live-truck-pulse"></div><div class="live-truck-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg></div>',
+          iconSize: [44, 44],
+          iconAnchor: [22, 22]
+        });
+        var truckMarker = L.marker([liveLat, liveLng], { icon: truckIcon, zIndexOffset: 1000 }).addTo(map);
+        truckMarker.bindTooltip('$truckPlate (Live · $progressPercent% en route)', {
+          permanent: true,
+          direction: 'top',
+          className: 'hub-label',
+          offset: [0, -14]
+        });
+      }
+
+      // Smooth highway points
       var midLat = (originLat + destLat) / 2.0;
       var midLng = (originLng + destLng) / 2.0;
       var dLat = destLat - originLat;
       var dLng = destLng - originLng;
-      // Slight highway bend curve offset
       var curveOffsetLat = -dLng * 0.12;
       var curveOffsetLng = dLat * 0.12;
       var wayPt1 = [originLat + dLat * 0.3 + curveOffsetLat * 0.7, originLng + dLng * 0.3 + curveOffsetLng * 0.7];
@@ -220,7 +280,9 @@ private fun buildMapHtml(
         lineJoin: 'round'
       }).addTo(map);
 
-      map.fitBounds(L.latLngBounds([startPt, endPt]), { padding: [40, 40], maxZoom: 14 });
+      var ptsToFit = [startPt, endPt];
+      if (liveLat && liveLng) ptsToFit.push([liveLat, liveLng]);
+      map.fitBounds(L.latLngBounds(ptsToFit), { padding: [40, 40], maxZoom: 14 });
 
       // Live OSRM highway routing query
       var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + originLng + ',' + originLat + ';' + destLng + ',' + destLat + '?overview=full&geometries=geojson';
@@ -251,19 +313,17 @@ private fun buildMapHtml(
             map.fitBounds(routePoly.getBounds(), { padding: [40, 40], maxZoom: 14 });
           }
         })
-        .catch(function(e) {
-          // Highway curve already rendered
-        });
+        .catch(function(e) {});
 
       setTimeout(function() { map.invalidateSize(); }, 200);
       setTimeout(function() { map.invalidateSize(); }, 600);
       setTimeout(function() { map.invalidateSize(); }, 1200);
     }
 
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    if (document.readyState === 'complete') {
       initMap();
     } else {
-      window.addEventListener('DOMContentLoaded', initMap);
+      window.addEventListener('load', initMap);
     }
   </script>
 </body>
@@ -281,6 +341,8 @@ fun SmartFleetMapView(
     destLng: Double,
     currentLat: Double?,
     currentLng: Double?,
+    truckPlate: String = "KL-07-CD-5678",
+    progress: Float = 0.52f,
     receiverName: String,
     dropAddress: String,
     status: String,
@@ -293,10 +355,14 @@ fun SmartFleetMapView(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val trackLat = currentLat ?: destLat
-    val trackLng = currentLng ?: destLng
+    val liveTruckLat = currentLat ?: (originLat + (destLat - originLat) * progress)
+    val liveTruckLng = currentLng ?: (originLng + (destLng - originLng) * progress)
+    val progressPct = (progress * 100).toInt().coerceIn(0, 100)
 
-    val mapHtml = remember(originLat, originLng, destLat, destLng, originCity, destCity, colors.isDark) {
+    val trackLat = liveTruckLat
+    val trackLng = liveTruckLng
+
+    val mapHtml = remember(originLat, originLng, destLat, destLng, originCity, destCity, liveTruckLat, liveTruckLng, truckPlate, progressPct, colors.isDark) {
         val leafletCss = try {
             context.assets.open("leaflet/leaflet.css").bufferedReader().use { it.readText() }
         } catch (e: Exception) { "" }
@@ -314,6 +380,10 @@ fun SmartFleetMapView(
             destLng = destLng,
             originCity = originCity,
             destCity = destCity,
+            liveLat = liveTruckLat,
+            liveLng = liveTruckLng,
+            truckPlate = truckPlate,
+            progressPercent = progressPct,
             isDark = colors.isDark,
         )
     }
@@ -322,7 +392,7 @@ fun SmartFleetMapView(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 1. Street Map Container with Floating Delivery Header Card (Matching Image 6)
+        // 1. Street Map Container (Starting Green Dot, Ending Red Dot, Live Truck Marker)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colors.surfaceElevated,
@@ -333,138 +403,40 @@ fun SmartFleetMapView(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(270.dp),
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(18.dp))
             ) {
-                // Actual OpenStreetMap View
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                            )
-                            settings.apply {
-                                javaScriptEnabled = true
-                                domStorageEnabled = true
-                                allowFileAccess = true
-                                allowContentAccess = true
-                                setSupportZoom(true)
-                                builtInZoomControls = false
-                                displayZoomControls = false
-                                loadWithOverviewMode = true
-                                useWideViewPort = true
-                                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                                cacheMode = WebSettings.LOAD_DEFAULT
-                                userAgentString = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 SmartFleet/1.0"
-                            }
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            settings.setSupportZoom(true)
+                            settings.builtInZoomControls = false
+                            setBackgroundColor(0)
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
-                                    view?.evaluateJavascript("if (typeof map !== 'undefined') { map.invalidateSize(); }", null)
+                                    view?.evaluateJavascript("if (typeof initMap === 'function') { initMap(); }", null)
                                 }
                             }
-                            tag = originCity + "-" + destCity + "-" + originLat + "-" + destLat + "-" + colors.isDark
-                            loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
+                            loadDataWithBaseURL("https://appassets.androidplatform.net", mapHtml, "text/html", "UTF-8", null)
                         }
                     },
                     update = { webView ->
-                        val currentTag = webView.tag as? String
-                        val newTag = originCity + "-" + destCity + "-" + originLat + "-" + destLat + "-" + colors.isDark
-                        if (currentTag != newTag) {
-                            webView.tag = newTag
-                            webView.loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
-                        }
+                        webView.loadDataWithBaseURL("https://appassets.androidplatform.net", mapHtml, "text/html", "UTF-8", null)
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
 
-        // 2. Route Stops Stepper Card below the Map (Matching Image 6 bottom card)
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = colors.surfaceElevated,
-            border = BorderStroke(1.dp, colors.divider),
-            shadowElevation = if (colors.isDark) 0.dp else 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                // Origin Stop Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colors.brand)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = originCity,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = colors.text,
-                        )
-                        Text(
-                            text = "Dispatched • 09:13 AM",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                            color = colors.textSecondary,
-                        )
-                    }
-                }
-
-                // Vertical connecting line
-                Box(
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .width(2.dp)
-                        .height(20.dp)
-                        .background(colors.divider)
-                )
-
-                // Destination Stop Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colors.statusSuccess)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = destCity,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = colors.text,
-                        )
-                        Text(
-                            text = "Arrival • Estimated 01:03 PM",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                            color = colors.textSecondary,
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Action Buttons (Matching Image 6 & Enterprise requirements)
+        // 2. Action Buttons (Kochi dispatched & Kozhikode arrival texts removed per user directive)
         Button(
             onClick = {
-                val label = Uri.encode(if (currentLat != null) "Live Driver Location ($status)" else "$destCity Terminal")
+                val label = Uri.encode("Live Driver Location · $truckPlate ($status)")
                 val mapsUri = Uri.parse("geo:$trackLat,$trackLng?q=$trackLat,$trackLng($label)&z=16")
                 val mapIntent = Intent(Intent.ACTION_VIEW, mapsUri).apply {
                     setPackage("com.google.android.apps.maps")
@@ -479,18 +451,17 @@ fun SmartFleetMapView(
                     })
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.brand,
                 contentColor = colors.onBrand,
             ),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Icon(
-                Icons.Filled.LocationOn,
+                Icons.Filled.Navigation,
                 contentDescription = null,
+                tint = colors.onBrand,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -503,11 +474,7 @@ fun SmartFleetMapView(
 
         OutlinedButton(
             onClick = {
-                val navUri = if (currentLat != null && currentLng != null) {
-                    Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$currentLat,$currentLng&destination=$destLat,$destLng&travelmode=driving")
-                } else {
-                    Uri.parse("google.navigation:q=$destLat,$destLng&mode=d")
-                }
+                val navUri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$liveTruckLat,$liveTruckLng&destination=$destLat,$destLng&travelmode=driving")
                 val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
                     setPackage("com.google.android.apps.maps")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -515,30 +482,29 @@ fun SmartFleetMapView(
                 if (navIntent.resolveActivity(context.packageManager) != null) {
                     context.startActivity(navIntent)
                 } else {
-                    val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$originLat,$originLng&destination=$destLat,$destLng&travelmode=driving")
-                    context.startActivity(Intent(Intent.ACTION_VIEW, webUri).apply {
+                    val fallbackUri = Uri.parse("google.navigation:q=$destLat,$destLng&mode=d")
+                    context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = colors.brand,
             ),
-            border = BorderStroke(1.dp, colors.brand),
+            border = BorderStroke(1.2.dp, colors.brand),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Icon(
-                Icons.Filled.Navigation,
+                Icons.Filled.LocationOn,
                 contentDescription = null,
-                modifier = Modifier.size(17.dp),
+                tint = colors.brand,
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = strings.getDirections,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
             )
         }
