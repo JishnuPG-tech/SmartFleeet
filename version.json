@@ -1,20 +1,20 @@
 {
-  "versionCode": 19,
-  "versionName": "1.0.18",
+  "versionCode": 20,
+  "versionName": "1.0.19",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-11-30T12:58:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.18/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-11-30T13:10:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.19/smartfleet-vahan-release.apk",
   "apkSize": 17872587,
   "apkSizeMb": "17.8",
-  "sha256": "1a2a513fc7a1df0ba49f29dbef2e930e07273df843056a3833fe45d15841805a",
-  "title": "SmartFleet v1.0.18 Map Blank Fix",
-  "releaseNotes": "What changed on 1.0.18",
+  "sha256": "31a28818933d49f02ef8f372c585daed798ada92adeb1b210b0b9f8b223535e4",
+  "title": "SmartFleet v1.0.19 Highway Path Snapping & High-Contrast Dark Map",
+  "releaseNotes": "What changed on 1.0.19",
   "changelog": [
-    "Fixed blank map screen with multi-layer Leaflet initialization and tag guards",
-    "Resolved WebView infinite reload loop caused by recomposition updates",
+    "Precise road polyline snapping for live truck marker along highway geometry",
+    "High-contrast dark mode street map with full street, highway, and town visibility",
     "Solid green origin and red destination hub markers with white border",
-    "Live moving vehicle marker with radar pulse wave along freight corridor",
-    "Reliable map tile failover with scheduled auto invalidation"
+    "Live moving vehicle marker with centered radar pulse wave",
+    "Instant baseline corridor with OSRM road geometry upgrade"
   ],
   "mandatory": false
 }

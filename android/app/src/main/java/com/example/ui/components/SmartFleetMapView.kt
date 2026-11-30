@@ -60,18 +60,13 @@ private fun buildMapHtml(
     destLng: Double,
     originCity: String,
     destCity: String,
-    liveLat: Double?,
-    liveLng: Double?,
+    progressRatio: Float,
     truckPlate: String,
     progressPercent: Int,
     isDark: Boolean,
 ): String {
     val bgHex = if (isDark) "#111827" else "#F8FAFC"
-    val tileUrl = if (isDark) {
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-    } else {
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
-    }
+    val tileUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
     val fallbackUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     val labelBg = if (isDark) "#1F2937" else "#FFFFFF"
     val labelText = if (isDark) "#F9FAFB" else "#111827"
@@ -112,6 +107,11 @@ private fun buildMapHtml(
     .leaflet-container {
       background: $bgHex !important;
     }
+    ${if (isDark) """
+    .leaflet-tile {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(105%) !important;
+    }
+    """ else ""}
     /* Starting dot: Green (#10B981) */
     .hub-pin-start {
       background: #10B981;
@@ -138,7 +138,7 @@ private fun buildMapHtml(
       padding: 3px 8px !important;
       font-size: 11px !important;
       font-weight: 700 !important;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.25) !important;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
       white-space: nowrap !important;
     }
     /* Live Moving Truck Marker with Pulse Radar */
@@ -155,7 +155,7 @@ private fun buildMapHtml(
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.4);
       animation: truck-radar 2s infinite ease-out;
       pointer-events: none;
     }
@@ -189,9 +189,39 @@ private fun buildMapHtml(
     var destLng = $destLng;
     var originCity = '$safeOrigin';
     var destCity = '$safeDest';
-    var liveLat = ${liveLat ?: "null"};
-    var liveLng = ${liveLng ?: "null"};
+    var progressRatio = $progressRatio;
     var mapInstance = null;
+    var truckMarker = null;
+
+    function getPointAlongRoute(coords, ratio) {
+      if (!coords || coords.length === 0) return null;
+      if (coords.length === 1 || ratio <= 0) return coords[0];
+      if (ratio >= 1) return coords[coords.length - 1];
+
+      var totalDist = 0;
+      var dists = [0];
+      for (var i = 1; i < coords.length; i++) {
+        var p1 = coords[i - 1];
+        var p2 = coords[i];
+        var d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+        totalDist += d;
+        dists.push(totalDist);
+      }
+
+      var targetDist = totalDist * ratio;
+      for (var i = 1; i < dists.length; i++) {
+        if (dists[i] >= targetDist) {
+          var segStartDist = dists[i - 1];
+          var segEndDist = dists[i];
+          var segLen = segEndDist - segStartDist;
+          var factor = segLen > 0 ? (targetDist - segStartDist) / segLen : 0;
+          var lat = coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * factor;
+          var lng = coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * factor;
+          return [lat, lng];
+        }
+      }
+      return coords[coords.length - 1];
+    }
 
     function initMap() {
       if (mapInstance) return;
@@ -206,7 +236,11 @@ private fun buildMapHtml(
         zoomControl: false,
         attributionControl: false,
         fadeAnimation: true,
-        zoomAnimation: true
+        zoomAnimation: true,
+        dragging: true,
+        touchZoom: true,
+        scrollWheelZoom: true,
+        doubleClickZoom: true
       });
 
       var tiles = L.tileLayer('$tileUrl', {
@@ -249,24 +283,7 @@ private fun buildMapHtml(
         offset: [0, 10]
       });
 
-      // Live Truck Marker on Corridor
-      if (liveLat && liveLng) {
-        var truckIcon = L.divIcon({
-          className: 'live-truck-wrapper',
-          html: '<div class=\"live-truck-pulse\"></div><div class=\"live-truck-badge\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"3\" width=\"15\" height=\"13\"></rect><polygon points=\"16 8 20 8 23 11 23 16 16 16 16 8\"></polygon><circle cx=\"5.5\" cy=\"18.5\" r=\"2.5\"></circle><circle cx=\"18.5\" cy=\"18.5\" r=\"2.5\"></circle></svg></div>',
-          iconSize: [44, 44],
-          iconAnchor: [22, 22]
-        });
-        var truckMarker = L.marker([liveLat, liveLng], { icon: truckIcon, zIndexOffset: 1000 }).addTo(mapInstance);
-        truckMarker.bindTooltip('$safePlate (Live · $progressPercent% en route)', {
-          permanent: true,
-          direction: 'top',
-          className: 'hub-label',
-          offset: [0, -14]
-        });
-      }
-
-      // Highway points (smooth corridor)
+      // Smooth highway baseline points (curved corridor)
       var midLat = (originLat + destLat) / 2.0;
       var midLng = (originLng + destLng) / 2.0;
       var dLat = destLat - originLat;
@@ -277,9 +294,9 @@ private fun buildMapHtml(
       var wayPt2 = [midLat + curveOffsetLat, midLng + curveOffsetLng];
       var wayPt3 = [originLat + dLat * 0.7 + curveOffsetLat * 0.7, originLng + dLng * 0.7 + curveOffsetLng * 0.7];
 
-      var highwayPoints = [startPt, wayPt1, wayPt2, wayPt3, endPt];
+      var baselinePoints = [startPt, wayPt1, wayPt2, wayPt3, endPt];
 
-      var highwayCasing = L.polyline(highwayPoints, {
+      var highwayCasing = L.polyline(baselinePoints, {
         color: '$polyCasing',
         weight: 6,
         opacity: 0.5,
@@ -287,7 +304,7 @@ private fun buildMapHtml(
         lineJoin: 'round'
       }).addTo(mapInstance);
 
-      var highwayLine = L.polyline(highwayPoints, {
+      var highwayLine = L.polyline(baselinePoints, {
         color: '$polyColor',
         weight: 4,
         opacity: 0.95,
@@ -295,11 +312,27 @@ private fun buildMapHtml(
         lineJoin: 'round'
       }).addTo(mapInstance);
 
-      var ptsToFit = [startPt, endPt];
-      if (liveLat && liveLng) ptsToFit.push([liveLat, liveLng]);
-      mapInstance.fitBounds(L.latLngBounds(ptsToFit), { padding: [40, 40], maxZoom: 14 });
+      // Initial truck position on the baseline corridor
+      var initialTruckPos = getPointAlongRoute(baselinePoints, progressRatio);
 
-      // Live OSRM highway routing query
+      var truckIcon = L.divIcon({
+        className: 'live-truck-wrapper',
+        html: '<div class=\"live-truck-pulse\"></div><div class=\"live-truck-badge\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"3\" width=\"15\" height=\"13\"></rect><polygon points=\"16 8 20 8 23 11 23 16 16 16 16 8\"></polygon><circle cx=\"5.5\" cy=\"18.5\" r=\"2.5\"></circle><circle cx=\"18.5\" cy=\"18.5\" r=\"2.5\"></circle></svg></div>',
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      });
+
+      truckMarker = L.marker(initialTruckPos, { icon: truckIcon, zIndexOffset: 1000 }).addTo(mapInstance);
+      truckMarker.bindTooltip('$safePlate (Live · $progressPercent% en route)', {
+        permanent: true,
+        direction: 'top',
+        className: 'hub-label',
+        offset: [0, -14]
+      });
+
+      mapInstance.fitBounds(L.latLngBounds([startPt, endPt]), { padding: [36, 36], maxZoom: 13 });
+
+      // Query real OSRM turn-by-turn road geometry
       var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + originLng + ',' + originLat + ';' + destLng + ',' + destLat + '?overview=full&geometries=geojson';
       fetch(osrmUrl)
         .then(function(r) { return r.json(); })
@@ -325,7 +358,13 @@ private fun buildMapHtml(
               lineJoin: 'round'
             }).addTo(mapInstance);
 
-            mapInstance.fitBounds(routePoly.getBounds(), { padding: [40, 40], maxZoom: 14 });
+            // Snap the truck marker EXACTLY onto the real highway path
+            var exactRoadPoint = getPointAlongRoute(coords, progressRatio);
+            if (exactRoadPoint && truckMarker) {
+              truckMarker.setLatLng(exactRoadPoint);
+            }
+
+            mapInstance.fitBounds(routePoly.getBounds(), { padding: [36, 36], maxZoom: 13 });
           }
         })
         .catch(function(e) {});
@@ -372,14 +411,14 @@ fun SmartFleetMapView(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val liveTruckLat = currentLat ?: (originLat + (destLat - originLat) * progress)
-    val liveTruckLng = currentLng ?: (originLng + (destLng - originLng) * progress)
     val progressPct = (progress * 100).toInt().coerceIn(0, 100)
 
+    val liveTruckLat = currentLat ?: (originLat + (destLat - originLat) * progress)
+    val liveTruckLng = currentLng ?: (originLng + (destLng - originLng) * progress)
     val trackLat = liveTruckLat
     val trackLng = liveTruckLng
 
-    val mapHtml = remember(originLat, originLng, destLat, destLng, originCity, destCity, liveTruckLat, liveTruckLng, truckPlate, progressPct, colors.isDark) {
+    val mapHtml = remember(originLat, originLng, destLat, destLng, originCity, destCity, progress, truckPlate, progressPct, colors.isDark) {
         val leafletCss = try {
             context.assets.open("leaflet/leaflet.css").bufferedReader().use { it.readText() }
         } catch (e: Exception) { "" }
@@ -397,8 +436,7 @@ fun SmartFleetMapView(
             destLng = destLng,
             originCity = originCity,
             destCity = destCity,
-            liveLat = liveTruckLat,
-            liveLng = liveTruckLng,
+            progressRatio = progress,
             truckPlate = truckPlate,
             progressPercent = progressPct,
             isDark = colors.isDark,
@@ -424,7 +462,7 @@ fun SmartFleetMapView(
                     .clip(RoundedCornerShape(18.dp))
                     .background(if (colors.isDark) Color(0xFF111827) else Color(0xFFF8FAFC)),
             ) {
-                val tagKey = "$originCity-$destCity-$originLat-$destLat-$liveTruckLat-$liveTruckLng-$progressPct-${colors.isDark}"
+                val tagKey = "$originCity-$destCity-$originLat-$destLat-$progressPct-${colors.isDark}"
 
                 AndroidView(
                     factory = { ctx ->
@@ -479,7 +517,7 @@ fun SmartFleetMapView(
             }
         }
 
-        // 2. Action Buttons (Kochi dispatched & Kozhikode arrival texts removed per user directive)
+        // 2. Action Buttons
         Button(
             onClick = {
                 val label = Uri.encode("Live Driver Location · $truckPlate ($status)")
