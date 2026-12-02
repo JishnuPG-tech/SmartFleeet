@@ -70,7 +70,7 @@ async function getUserFromAuthHeader(req: Request) {
     if (parts.length !== 3) return null;
 
     const encoder = new TextEncoder();
-    const data = ;
+    const data = parts[0] + "." + parts[1];
     const sigBase64 = parts[2].replace(/-/g, "+").replace(/_/g, "/");
     const sigPad = sigBase64.padEnd(sigBase64.length + (4 - (sigBase64.length % 4)) % 4, "=");
     const sigBinary = atob(sigPad);
