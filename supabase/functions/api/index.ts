@@ -559,7 +559,7 @@ Deno.serve(async (req: Request) => {
 
       if (shipErr || !shipment) return errorResponse("Shipment not found", 404);
       if (shipment.status === "delivered" || shipment.status === "cancelled") {
-        return errorResponse(, 409);
+        return errorResponse("Shipment is already " + shipment.status, 409);
       }
       if (user.role === "driver" && shipment.driver_id !== user.id) {
         return errorResponse("Forbidden: shipment is not assigned to this driver", 403);
