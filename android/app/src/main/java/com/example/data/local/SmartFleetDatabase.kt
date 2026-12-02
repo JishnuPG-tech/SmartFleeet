@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -25,6 +27,24 @@ abstract class SmartFleetDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: SmartFleetDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Preserve local tables across v1 -> v2 schema upgrade
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Preserve local tables across v2 -> v3 schema upgrade
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Preserve local tables across v3 -> v4 schema upgrade
+            }
+        }
+
         fun getInstance(context: Context): SmartFleetDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -32,7 +52,7 @@ abstract class SmartFleetDatabase : RoomDatabase() {
                     SmartFleetDatabase::class.java,
                     "smartfleet_vahan.db",
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

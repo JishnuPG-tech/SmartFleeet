@@ -6,17 +6,33 @@ import * as bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 
 const hasher: any = (bcrypt as any).default || bcrypt;
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "https://mmxpbgslpxjojylkppbq.supabase.co";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const JWT_SECRET = Deno.env.get("JWT_SECRET") || "Pj3TLmYW3NsIq66OiVvrXZ3TrnXZ2mOGBBrJQag4nRAtu8XTnrSVL2mJbwNBdgaFmhN3jbZaj7lD2P0RkwJU9w==";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const JWT_SECRET = Deno.env.get("JWT_SECRET") ?? Deno.env.get("SUPABASE_JWT_SECRET") ?? "";
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !JWT_SECRET) {
+  throw new Error("Missing required Supabase Edge Function secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or JWT_SECRET");
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, client-request-id, x-request-id",
-};
+const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://jishnupg-opencode-cli.hf.space,http://localhost:5173,http://127.0.0.1:5173")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+function getCorsHeaders(req?: Request) {
+  const origin = req?.headers.get("Origin") ?? "";
+  const allowOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, client-request-id, x-request-id",
+    "Vary": "Origin",
+  };
+}
+
+const corsHeaders = getCorsHeaders();
 
 // Helper: base64url encode
 function base64url(str: string): string {
@@ -44,7 +60,7 @@ async function generateJwt(payload: Record<string, unknown>, secret: string): Pr
   return `${data}.${encodedSignature}`;
 }
 
-// Helper: verify JWT and get user
+// Helper: verify JWT signature and expiration, then return user payload
 async function getUserFromAuthHeader(req: Request) {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
@@ -52,7 +68,36 @@ async function getUserFromAuthHeader(req: Request) {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+
+    const encoder = new TextEncoder();
+    const data = ;
+    const sigBase64 = parts[2].replace(/-/g, "+").replace(/_/g, "/");
+    const sigPad = sigBase64.padEnd(sigBase64.length + (4 - (sigBase64.length % 4)) % 4, "=");
+    const sigBinary = atob(sigPad);
+    const sigBytes = new Uint8Array(sigBinary.length);
+    for (let i = 0; i < sigBinary.length; i++) {
+      sigBytes[i] = sigBinary.charCodeAt(i);
+    }
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(JWT_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+
+    const isValid = await crypto.subtle.verify("HMAC", key, sigBytes, encoder.encode(data));
+    if (!isValid) return null;
+
+    const payloadBase64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payloadPad = payloadBase64.padEnd(payloadBase64.length + (4 - (payloadBase64.length % 4)) % 4, "=");
+    const payload = JSON.parse(atob(payloadPad));
+
+    if (typeof payload.exp === "number" && Date.now() >= payload.exp * 1000) {
+      return null;
+    }
+
     return payload;
   } catch {
     return null;
@@ -495,14 +540,38 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ live: true, ping: pings[0] });
     }
 
-    // 15. PROOF OF DELIVERY
+    // 15. PROOF OF DELIVERY (Authenticated + Server-Side OTP & State Verification)
     if (req.method === "POST" && path === "/proof_of_delivery") {
+      const user = await getUserFromAuthHeader(req);
+      if (!user) return errorResponse("Unauthorized", 401);
+
       const body = await req.json();
       const { shipmentId, receiverName, otp, signatureUrl, lat, lng } = body;
+      if (!shipmentId || !otp || String(otp).trim().length < 4) {
+        return errorResponse("Valid shipmentId and OTP (min 4 chars) are required", 400);
+      }
+
+      const { data: shipment, error: shipErr } = await supabase
+        .from("shipments")
+        .select("id, status, driver_id, delivery_otp")
+        .eq("id", shipmentId)
+        .single();
+
+      if (shipErr || !shipment) return errorResponse("Shipment not found", 404);
+      if (shipment.status === "delivered" || shipment.status === "cancelled") {
+        return errorResponse(, 409);
+      }
+      if (user.role === "driver" && shipment.driver_id !== user.id) {
+        return errorResponse("Forbidden: shipment is not assigned to this driver", 403);
+      }
+      if (shipment.delivery_otp && String(otp).trim() !== String(shipment.delivery_otp).trim()) {
+        return errorResponse("Invalid delivery OTP", 400);
+      }
+
       const { data, error } = await supabase.from("proof_of_delivery").insert({
         shipment_id: shipmentId,
         receiver_name: receiverName,
-        receiver_otp: otp,
+        receiver_otp: String(otp).trim(),
         signature_url: signatureUrl,
         lat: lat ? Number(lat) : null,
         lng: lng ? Number(lng) : null,
