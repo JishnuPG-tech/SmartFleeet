@@ -127,19 +127,11 @@ export const HubsView: React.FC = () => {
           </p>
         </div>
         <button
-          className="btn btn-primary"
+          className="btn primary"
           onClick={handleOpenAdd}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "9px 18px",
-            fontWeight: 700,
-            borderRadius: 10,
-          }}
         >
           <PlusIcon />
-          {isMalayalam ? "+ പുതിയ ഹബ്ബ് ചേർക്കുക" : "+ Add New Location"}
+          {isMalayalam ? "പുതിയ ഹബ്ബ് ചേർക്കുക" : "Add New Location"}
         </button>
       </div>
 
@@ -170,25 +162,65 @@ export const HubsView: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="card" style={{ padding: 14, marginBottom: 20, display: "flex", gap: 12, alignItems: "center" }}>
-        <div style={{ position: "relative", flex: 1 }}>
+      <div
+        className="card"
+        style={{
+          padding: "12px 16px",
+          marginBottom: 20,
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <div className="search" style={{ flex: "1 1 280px", maxWidth: "none" }}>
+          <SearchIcon />
           <input
             type="text"
-            className="input"
             placeholder={isMalayalam ? "സ്ഥലം, കോഡ്, അല്ലെങ്കിൽ സംസ്ഥാനം തിരയുക..." : "Search by location, 3-letter code, or state (e.g. Assam, Delhi, DEL)..."}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ width: "100%", paddingLeft: 34 }}
           />
-          <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }}>
-            <SearchIcon />
-          </span>
         </div>
-        <select className="input" value={filterState} onChange={(e) => setFilterState(e.target.value)} style={{ width: 170 }}>
-          <option value="all">{isMalayalam ? "എല്ലാ സംസ്ഥാനങ്ങളും" : "All Corridors"}</option>
-          <option value="Kerala">{isMalayalam ? "കേരളം മാത്രം" : "Kerala Intrastate"}</option>
-          <option value="Regional">{isMalayalam ? "അന്തർസംസ്ഥാനം (Delhi, Assam...)" : "Interstate / Regional"}</option>
-        </select>
+        <div
+          style={{
+            display: "inline-flex",
+            gap: 6,
+            padding: 4,
+            borderRadius: 10,
+            background: "var(--surface-2)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          {[
+            { value: "all", label: isMalayalam ? "എല്ലാം" : "All Corridors" },
+            { value: "Kerala", label: isMalayalam ? "കേരളം" : "Kerala Intrastate" },
+            { value: "Regional", label: isMalayalam ? "അന്തർസംസ്ഥാനം" : "Interstate / Regional" },
+          ].map((opt) => {
+            const active = filterState === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setFilterState(opt.value)}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 7,
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: 12.5,
+                  fontWeight: active ? 700 : 600,
+                  background: active ? "var(--accent-soft)" : "transparent",
+                  color: active ? "var(--accent)" : "var(--text-2)",
+                  transition: "background 0.15s, color 0.15s",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Data Table */}
@@ -251,20 +283,21 @@ export const HubsView: React.FC = () => {
                     </span>
                   </td>
                   <td style={{ padding: "14px 18px", textAlign: "right" }}>
-                    <button
-                      className="btn btn-outline"
-                      style={{ padding: "4px 10px", fontSize: 12, marginRight: 8 }}
-                      onClick={() => handleOpenEdit(hub)}
-                    >
-                      {isMalayalam ? "മാറ്റുക" : "Edit"}
-                    </button>
-                    <button
-                      className="btn btn-outline"
-                      style={{ padding: "4px 10px", fontSize: 12, color: "var(--crit)", borderColor: "color-mix(in srgb, var(--crit) 30%, transparent)" }}
-                      onClick={() => handleDelete(hub.id, hub.name)}
-                    >
-                      {isMalayalam ? "ഒഴിവാക്കുക" : "Delete"}
-                    </button>
+                    <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
+                      <button
+                        className="btn sm"
+                        onClick={() => handleOpenEdit(hub)}
+                      >
+                        {isMalayalam ? "മാറ്റുക" : "Edit"}
+                      </button>
+                      <button
+                        className="btn sm danger"
+                        style={{ borderColor: "color-mix(in srgb, var(--crit) 30%, transparent)" }}
+                        onClick={() => handleDelete(hub.id, hub.name)}
+                      >
+                        {isMalayalam ? "ഒഴിവാക്കുക" : "Delete"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -279,12 +312,11 @@ export const HubsView: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         title={editingHub ? (isMalayalam ? "ഹബ്ബ് മാറ്റുക" : `Edit Hub: ${editingHub.name}`) : isMalayalam ? "പുതിയ കേന്ദ്രം / ഹബ്ബ് ചേർക്കുക" : "Add Enterprise Gateway"}
       >
-        <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div>
-            <label className="label">{isMalayalam ? "സ്ഥലത്തിന്റെ പേര് (City/State Name)" : "City / Location Name *"}</label>
+        <form onSubmit={handleSave}>
+          <div className="fld full">
+            <label>{isMalayalam ? "സ്ഥലത്തിന്റെ പേര് (City/State Name)" : "City / Location Name *"}</label>
             <input
               type="text"
-              className="input"
               placeholder="e.g. Assam, Delhi, Mumbai, Kozhikode"
               value={name}
               onChange={(e) => {
@@ -297,86 +329,78 @@ export const HubsView: React.FC = () => {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <div>
-              <label className="label">{isMalayalam ? "3-അക്ഷര കോഡ് (Hub Code) *" : "3-Letter Code *"}</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="e.g. ASM, DEL, BOM"
-                maxLength={4}
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                required
-              />
-            </div>
-            <div>
-              <label className="label">{isMalayalam ? "സംസ്ഥാനം (State) *" : "State / Region *"}</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="e.g. Assam, Delhi, Kerala"
-                value={state}
-                onChange={(e) => setState(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label">{isMalayalam ? "മലയാളം പേര് (Malayalam Translation)" : "Malayalam Name (Optional)"}</label>
+          <div className="fld">
+            <label>{isMalayalam ? "3-അക്ഷര കോഡ് (Hub Code) *" : "3-Letter Code *"}</label>
             <input
               type="text"
-              className="input"
+              placeholder="e.g. ASM, DEL, BOM"
+              maxLength={4}
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              required
+            />
+          </div>
+
+          <div className="fld">
+            <label>{isMalayalam ? "സംസ്ഥാനം (State) *" : "State / Region *"}</label>
+            <input
+              type="text"
+              placeholder="e.g. Assam, Delhi, Kerala"
+              value={state}
+              onChange={(e) => setState(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="fld full">
+            <label>{isMalayalam ? "മലയാളം പേര് (Malayalam Translation)" : "Malayalam Name (Optional)"}</label>
+            <input
+              type="text"
               placeholder="e.g. അസം, ഡൽഹി, മുംബൈ"
               value={nameMl}
               onChange={(e) => setNameMl(e.target.value)}
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <div>
-              <label className="label">{isMalayalam ? "Latitude (അക്ഷാംശം)" : "Latitude *"}</label>
-              <input
-                type="number"
-                step="0.0001"
-                className="input"
-                placeholder="e.g. 26.1445"
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label className="label">{isMalayalam ? "Longitude (രേഖാംശം)" : "Longitude *"}</label>
-              <input
-                type="number"
-                step="0.0001"
-                className="input"
-                placeholder="e.g. 91.7362"
-                value={lng}
-                onChange={(e) => setLng(e.target.value)}
-                required
-              />
-            </div>
+          <div className="fld">
+            <label>{isMalayalam ? "Latitude (അക്ഷാംശം)" : "Latitude *"}</label>
+            <input
+              type="number"
+              step="0.0001"
+              placeholder="e.g. 26.1445"
+              value={lat}
+              onChange={(e) => setLat(e.target.value)}
+              required
+            />
           </div>
 
-          <div>
-            <label className="label">{isMalayalam ? "ടെർമിനൽ വിലാസം (Terminal Address)" : "Terminal / Logistics Address"}</label>
+          <div className="fld">
+            <label>{isMalayalam ? "Longitude (രേഖാംശം)" : "Longitude *"}</label>
+            <input
+              type="number"
+              step="0.0001"
+              placeholder="e.g. 91.7362"
+              value={lng}
+              onChange={(e) => setLng(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="fld full">
+            <label>{isMalayalam ? "ടെർമിനൽ വിലാസം (Terminal Address)" : "Terminal / Logistics Address"}</label>
             <input
               type="text"
-              className="input"
               placeholder="e.g. Express Inland Freight Depot"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 12 }}>
-            <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>
+          <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 6 }}>
+            <button type="button" className="btn" onClick={() => setIsModalOpen(false)}>
               {isMalayalam ? "റദ്ദാക്കുക" : "Cancel"}
             </button>
-            <button type="submit" className="btn btn-primary" style={{ fontWeight: 700 }}>
+            <button type="submit" className="btn primary">
               {isMalayalam ? "സേവ് ചെയ്യുക" : "Save Location"}
             </button>
           </div>
