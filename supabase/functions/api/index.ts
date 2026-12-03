@@ -208,7 +208,7 @@ Deno.serve(async (req: Request) => {
       const pwd = password || pin;
       if (!phone || !pwd) return errorResponse("Phone and password required", 400);
 
-      const cleanPhone = phone.trim();
+      const cleanPhone = phone.replace(/\D/g, "").slice(-10);
       const { data: user, error } = await supabase
         .from("users")
         .select("*")
