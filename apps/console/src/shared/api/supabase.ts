@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || '';
-const SUPABASE_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+const env = (import.meta as any).env || {};
+const SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL || '';
+const SUPABASE_KEY = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '';
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables.');
+  console.error('Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.');
 }
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
