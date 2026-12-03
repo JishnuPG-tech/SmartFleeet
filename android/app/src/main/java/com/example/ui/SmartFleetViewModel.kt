@@ -189,10 +189,15 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         licenseNumber: String,
         password: String,
         onRegistered: (UserEntity) -> Unit,
+        onError: (String) -> Unit = {},
     ) = viewModelScope.launch {
-        val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, password)
-        prefsRepository.setLoggedInUserId(created.id)
-        onRegistered(created)
+        try {
+            val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, password)
+            prefsRepository.setLoggedInUserId(created.id)
+            onRegistered(created)
+        } catch (e: Exception) {
+            onError(e.message ?: "Registration failed. Please check your details.")
+        }
     }
 
     fun logout() = viewModelScope.launch {

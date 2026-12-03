@@ -281,15 +281,44 @@ Deno.serve(async (req: Request) => {
         return errorResponse("Full name, phone, and password are required", 400);
       }
 
-      const cleanPhone = phone.trim();
+      const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+      if (cleanPhone.length < 10) {
+        return errorResponse("Valid 10-digit phone number is required", 400);
+      }
+
+      const cleanPlate = vehicleReg.toUpperCase().trim();
+      const cleanLicense = licenceNo.toUpperCase().trim();
+
       const { data: existingUser } = await supabase
         .from("users")
         .select("id")
         .eq("phone", cleanPhone)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         return errorResponse("A driver with this phone number is already registered.", 409);
+      }
+
+      if (cleanPlate) {
+        const { data: existingPlate } = await supabase
+          .from("drivers")
+          .select("user_id")
+          .eq("vehicle_plate", cleanPlate)
+          .maybeSingle();
+        if (existingPlate) {
+          return errorResponse("A driver with this vehicle plate is already registered.", 409);
+        }
+      }
+
+      if (cleanLicense) {
+        const { data: existingLicense } = await supabase
+          .from("drivers")
+          .select("user_id")
+          .eq("license_no", cleanLicense)
+          .maybeSingle();
+        if (existingLicense) {
+          return errorResponse("A driver with this license number is already registered.", 409);
+        }
       }
 
       const passHash = await hasher.hash(pwd, 10);
@@ -301,10 +330,10 @@ Deno.serve(async (req: Request) => {
         name: fullName.trim(),
         role: "driver",
         password_hash: passHash,
-        pin_hash: pwd,
+        pin_hash: passHash,
         status: "pending_verification",
-        plate: vehicleReg.toUpperCase().trim(),
-        license: licenceNo.toUpperCase().trim(),
+        plate: cleanPlate,
+        license: cleanLicense,
         created_at: new Date().toISOString(),
       });
 
@@ -336,8 +365,21 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Helper: enforce admin/dispatcher role on /admin/* routes
+    const requireAdmin = async () => {
+      const authUser = await getUserFromAuthHeader(req);
+      if (!authUser) return { error: errorResponse("Authentication required", 401), user: null };
+      if (!["super_admin", "dispatcher", "admin"].includes(String(authUser.role ?? ""))) {
+        return { error: errorResponse("Admin or dispatcher role required", 403), user: null };
+      }
+      return { error: null, user: authUser };
+    };
+
     // 5. ADMIN: PENDING DRIVER APPROVALS
     if (req.method === "GET" && path === "/admin/drivers/pending") {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
       const { data, error } = await supabase
         .from("drivers")
         .select("*")
@@ -350,6 +392,9 @@ Deno.serve(async (req: Request) => {
 
     // 6. ADMIN: APPROVE DRIVER
     if (req.method === "POST" && path.match(/^\/admin\/drivers\/[^\/]+\/approve$/)) {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
       const userId = path.split("/")[3];
       await supabase.from("drivers").update({ status: "active", availability: "available" }).eq("user_id", userId);
       await supabase.from("users").update({ status: "active" }).eq("id", userId);
@@ -358,6 +403,9 @@ Deno.serve(async (req: Request) => {
 
     // 7. ADMIN: REJECT DRIVER
     if (req.method === "POST" && path.match(/^\/admin\/drivers\/[^\/]+\/reject$/)) {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
       const userId = path.split("/")[3];
       await supabase.from("drivers").update({ status: "inactive" }).eq("user_id", userId);
       await supabase.from("users").update({ status: "suspended" }).eq("id", userId);
@@ -366,6 +414,9 @@ Deno.serve(async (req: Request) => {
 
     // 8. LIST ALL DRIVERS
     if (req.method === "GET" && path === "/admin/drivers") {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
       const { data, error } = await supabase
         .from("drivers")
         .select("*")

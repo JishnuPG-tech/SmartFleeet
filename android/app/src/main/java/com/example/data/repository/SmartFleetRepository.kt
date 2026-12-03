@@ -135,22 +135,28 @@ class SmartFleetRepository(
     ): UserEntity = withContext(Dispatchers.IO) {
         val cleanPhone = phone.filter(Char::isDigit).takeLast(10)
         val edgeApi = RemoteClientFactory.createEdgeApi()
+        var resolvedUserId = "d_${System.currentTimeMillis()}"
         if (edgeApi != null) {
-            runCatching {
-                edgeApi.registerDriver(
-                    com.example.data.remote.RemoteRegisterDriverRequest(
-                        fullName = name.trim(),
-                        phone = cleanPhone,
-                        password = password.trim(),
-                        vehicleReg = vehiclePlate.trim().uppercase(),
-                        licenceNo = licenseNumber.trim().uppercase(),
-                    )
+            val response = edgeApi.registerDriver(
+                com.example.data.remote.RemoteRegisterDriverRequest(
+                    fullName = name.trim(),
+                    phone = cleanPhone,
+                    password = password.trim(),
+                    vehicleReg = vehiclePlate.trim().uppercase(),
+                    licenceNo = licenseNumber.trim().uppercase(),
                 )
+            )
+            if (!response.isSuccessful) {
+                val errBody = response.errorBody()?.string().orEmpty()
+                val msg = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(errBody)?.groupValues?.get(1)
+                    ?: "Registration failed (${response.code()})"
+                throw IllegalStateException(msg)
             }
+            response.body()?.user?.id?.takeIf { it.isNotBlank() }?.let { resolvedUserId = it }
         }
 
         val newUser = UserEntity(
-            id = "d_${System.currentTimeMillis()}",
+            id = resolvedUserId,
             role = "driver",
             name = name.trim(),
             phone = cleanPhone,

@@ -221,6 +221,24 @@ data class RemoteRegisterDriverRequest(
     val licenceNo: String,
 )
 
+@JsonClass(generateAdapter = true)
+data class RemoteDriverDto(
+    @Json(name = "user_id") val userId: String,
+    val name: String,
+    val phone: String,
+    @Json(name = "vehicle_plate") val vehiclePlate: String? = null,
+    @Json(name = "license_no") val licenseNo: String? = null,
+    val status: String = "pending_verification",
+    val availability: String? = "available",
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteActionResponse(
+    val success: Boolean? = null,
+    val message: String? = null,
+    val error: Boolean? = null,
+)
+
 interface SmartFleetEdgeApi {
     @POST("auth/login")
     suspend fun adminLogin(
@@ -236,6 +254,28 @@ interface SmartFleetEdgeApi {
     suspend fun registerDriver(
         @Body req: RemoteRegisterDriverRequest,
     ): Response<RemoteAuthResponse>
+
+    @GET("admin/drivers/pending")
+    suspend fun getPendingDrivers(
+        @Header("Authorization") bearer: String,
+    ): Response<List<RemoteDriverDto>>
+
+    @GET("admin/drivers")
+    suspend fun getAllDrivers(
+        @Header("Authorization") bearer: String,
+    ): Response<List<RemoteDriverDto>>
+
+    @POST("admin/drivers/{id}/approve")
+    suspend fun approveDriver(
+        @Header("Authorization") bearer: String,
+        @Path("id") userId: String,
+    ): Response<RemoteActionResponse>
+
+    @POST("admin/drivers/{id}/reject")
+    suspend fun rejectDriver(
+        @Header("Authorization") bearer: String,
+        @Path("id") userId: String,
+    ): Response<RemoteActionResponse>
 }
 
 object RemoteClientFactory {
