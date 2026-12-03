@@ -1,14 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 
 const env = (import.meta as any).env || {};
-const SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL || '';
+const SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL || 'https://mmxpbgslpxjojylkppbq.supabase.co';
 const SUPABASE_KEY = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '';
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.');
+if (!SUPABASE_KEY) {
+  console.warn('SUPABASE_ANON_KEY is not set; running with Edge API + local fallback.');
 }
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+export const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.placeholder'
+);
 
 export const API_BASE =
   (import.meta as any).env?.VITE_API_URL ||
