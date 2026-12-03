@@ -146,7 +146,7 @@ export async function assignShipmentApi(shipmentId: string, driverId: string, ve
 // 3. Live Drivers & Vehicles API
 export async function fetchLiveDrivers() {
   try {
-    return await requestApi('/drivers');
+    return await requestApi('/admin/drivers');
   } catch {
     const { data } = await supabase.from('drivers').select(`
       user_id, licence_no, licence_type, licence_expiry, availability, approval_status,

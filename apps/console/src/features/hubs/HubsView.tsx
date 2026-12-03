@@ -265,21 +265,34 @@ export const HubsView: React.FC = () => {
                   <td style={{ padding: "14px 18px", fontWeight: 700, color: "var(--text)" }}>{hub.name}</td>
                   <td style={{ padding: "14px 18px", color: "var(--text-2)" }}>{hub.nameMl || "—"}</td>
                   <td style={{ padding: "14px 18px", color: "var(--text-2)" }}>{hub.state}</td>
-                  <td style={{ padding: "14px 18px", color: "var(--muted)", fontFamily: "monospace", fontSize: 12 }}>
+                  <td style={{ padding: "14px 18px", color: "var(--muted)", fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                     {hub.lat.toFixed(4)}, {hub.lng.toFixed(4)}
                   </td>
-                  <td style={{ padding: "14px 18px" }}>
+                  <td style={{ padding: "14px 18px", whiteSpace: "nowrap" }}>
                     <span
                       style={{
-                        padding: "2px 8px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "3px 10px",
                         borderRadius: 999,
                         background: hub.isActive ? "color-mix(in srgb, var(--ok) 15%, transparent)" : "var(--surface-2)",
                         color: hub.isActive ? "var(--ok)" : "var(--muted)",
                         fontWeight: 700,
                         fontSize: 11,
+                        lineHeight: 1,
                       }}
                     >
-                      ● {hub.isActive ? (isMalayalam ? "സജീവം" : "Active") : isMalayalam ? "നിഷ്ക്രിയം" : "Inactive"}
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: "50%",
+                          background: hub.isActive ? "var(--ok)" : "var(--muted)",
+                          flexShrink: 0,
+                        }}
+                      />
+                      {hub.isActive ? (isMalayalam ? "സജീവം" : "Active") : isMalayalam ? "നിഷ്ക്രിയം" : "Inactive"}
                     </span>
                   </td>
                   <td style={{ padding: "14px 18px", textAlign: "right" }}>
