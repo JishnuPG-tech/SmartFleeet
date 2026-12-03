@@ -122,6 +122,23 @@ class SmartFleetRepository(
         }
     }
 
+    suspend fun checkAvailability(
+        phone: String? = null,
+        plate: String? = null,
+        license: String? = null,
+    ): com.example.data.remote.RemoteAvailabilityResponse = withContext(Dispatchers.IO) {
+        val edgeApi = RemoteClientFactory.createEdgeApi()
+            ?: return@withContext com.example.data.remote.RemoteAvailabilityResponse()
+        runCatching {
+            val res = edgeApi.checkAvailability(
+                phone = phone?.filter(Char::isDigit)?.takeLast(10)?.takeIf { it.length == 10 },
+                plate = plate?.trim()?.uppercase()?.takeIf { it.length >= 4 },
+                license = license?.trim()?.uppercase()?.takeIf { it.length >= 4 },
+            )
+            res.body() ?: com.example.data.remote.RemoteAvailabilityResponse()
+        }.getOrDefault(com.example.data.remote.RemoteAvailabilityResponse())
+    }
+
     suspend fun getUserById(userId: String): UserEntity? = withContext(Dispatchers.IO) {
         dao.getUserById(userId)
     }

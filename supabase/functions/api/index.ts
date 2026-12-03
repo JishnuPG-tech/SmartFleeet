@@ -273,6 +273,32 @@ Deno.serve(async (req: Request) => {
     }
 
     // 4. DRIVER SELF-REGISTRATION (With Password)
+    // 3b. REAL-TIME FIELD AVAILABILITY CHECK (phone, plate, license)
+    if (req.method === "GET" && path === "/auth/check-availability") {
+      const cleanPhone = (url.searchParams.get("phone") ?? "").replace(/\D/g, "").slice(-10);
+      const cleanPlate = (url.searchParams.get("plate") ?? "").toUpperCase().trim();
+      const cleanLicense = (url.searchParams.get("license") ?? "").toUpperCase().trim();
+
+      let phoneExists = false;
+      let plateExists = false;
+      let licenseExists = false;
+
+      if (cleanPhone.length === 10) {
+        const { data } = await supabase.from("users").select("id").eq("phone", cleanPhone).maybeSingle();
+        phoneExists = Boolean(data);
+      }
+      if (cleanPlate.length >= 4) {
+        const { data } = await supabase.from("drivers").select("user_id").eq("vehicle_plate", cleanPlate).maybeSingle();
+        plateExists = Boolean(data);
+      }
+      if (cleanLicense.length >= 4) {
+        const { data } = await supabase.from("drivers").select("user_id").eq("license_no", cleanLicense).maybeSingle();
+        licenseExists = Boolean(data);
+      }
+
+      return jsonResponse({ phoneExists, plateExists, licenseExists });
+    }
+
     if (req.method === "POST" && path === "/auth/driver/register") {
       const body = await req.json();
       const { fullName, phone, password, pin, vehicleReg = "", licenceNo = "" } = body;

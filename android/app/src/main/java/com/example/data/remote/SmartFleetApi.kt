@@ -239,7 +239,20 @@ data class RemoteActionResponse(
     val error: Boolean? = null,
 )
 
+@JsonClass(generateAdapter = true)
+data class RemoteAvailabilityResponse(
+    val phoneExists: Boolean = false,
+    val plateExists: Boolean = false,
+    val licenseExists: Boolean = false,
+)
+
 interface SmartFleetEdgeApi {
+    @GET("auth/check-availability")
+    suspend fun checkAvailability(
+        @Query("phone") phone: String? = null,
+        @Query("plate") plate: String? = null,
+        @Query("license") license: String? = null,
+    ): Response<RemoteAvailabilityResponse>
     @POST("auth/login")
     suspend fun adminLogin(
         @Body req: RemoteLoginRequest,

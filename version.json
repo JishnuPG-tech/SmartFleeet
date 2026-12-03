@@ -1,9 +1,9 @@
 {
-  "versionCode": 21,
-  "versionName": "1.0.20",
+  "versionCode": 22,
+  "versionName": "1.0.21",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-03T15:02:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.20/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-03T15:45:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.21/smartfleet-vahan-release.apk",
   "apkSize": 17872631,
   "apkSizeMb": "17.0",
   "sha256": "d1c6e64f07a92f25d70bc8065aafa53b45eb33f24c86c8cb331c15c4317c2fe4",

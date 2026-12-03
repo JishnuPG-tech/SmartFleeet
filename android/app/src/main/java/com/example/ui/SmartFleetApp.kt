@@ -180,10 +180,20 @@ fun SmartFleetApp(
 
             currentUser == null && showRegister -> {
                 RegisterDriverScreen(
-                    onRegister = { name, phone, plate, license, password ->
-                        viewModel.registerDriver(name, phone, plate, license, password) {
+                    onRegister = { name, phone, plate, license, password, onError ->
+                        viewModel.registerDriver(
+                            name = name,
+                            phone = phone,
+                            vehiclePlate = plate,
+                            licenseNumber = license,
+                            password = password,
+                            onError = onError,
+                        ) {
                             showRegister = false
                         }
+                    },
+                    onCheckAvailability = { phone, plate, license ->
+                        viewModel.checkFieldAvailability(phone, plate, license)
                     },
                     onBackToLogin = { showRegister = false },
                 )

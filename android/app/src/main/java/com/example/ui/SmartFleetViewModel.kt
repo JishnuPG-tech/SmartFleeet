@@ -182,6 +182,12 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         onResult(user)
     }
 
+    suspend fun checkFieldAvailability(
+        phone: String? = null,
+        plate: String? = null,
+        license: String? = null,
+    ) = repository.checkAvailability(phone = phone, plate = plate, license = license)
+
     fun registerDriver(
         name: String,
         phone: String,

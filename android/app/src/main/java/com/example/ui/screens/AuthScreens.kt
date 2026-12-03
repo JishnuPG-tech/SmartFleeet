@@ -575,7 +575,8 @@ fun LoginScreen(
 
 @Composable
 fun RegisterDriverScreen(
-    onRegister: (name: String, phone: String, plate: String, license: String, password: String) -> Unit,
+    onRegister: (name: String, phone: String, plate: String, license: String, password: String, onError: (String) -> Unit) -> Unit,
+    onCheckAvailability: suspend (phone: String?, plate: String?, license: String?) -> com.example.data.remote.RemoteAvailabilityResponse = { _, _, _ -> com.example.data.remote.RemoteAvailabilityResponse() },
     onBackToLogin: () -> Unit,
 ) {
     val colors = LocalVahanColors.current
@@ -588,6 +589,47 @@ fun RegisterDriverScreen(
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+
+    var phoneTaken by remember { mutableStateOf(false) }
+    var plateTaken by remember { mutableStateOf(false) }
+    var licenseTaken by remember { mutableStateOf(false) }
+
+    LaunchedEffect(phone) {
+        phoneTaken = false
+        if (phone.length == 10) {
+            kotlinx.coroutines.delay(350)
+            phoneTaken = onCheckAvailability(phone, null, null).phoneExists
+        }
+    }
+    LaunchedEffect(plate) {
+        plateTaken = false
+        if (plate.trim().length >= 4) {
+            kotlinx.coroutines.delay(350)
+            plateTaken = onCheckAvailability(null, plate, null).plateExists
+        }
+    }
+    LaunchedEffect(license) {
+        licenseTaken = false
+        if (license.trim().length >= 4) {
+            kotlinx.coroutines.delay(350)
+            licenseTaken = onCheckAvailability(null, null, license).licenseExists
+        }
+    }
+
+    val nameError = if (name.isNotEmpty() && name.trim().length < 2) "Enter full name" else null
+    val phoneError = when {
+        phone.isNotEmpty() && phone.length < 10 -> "Enter 10-digit mobile number"
+        phoneTaken -> "Phone number already registered"
+        else -> null
+    }
+    val plateError = when {
+        plate.isNotEmpty() && plate.trim().length < 4 -> "Enter valid vehicle plate"
+        plateTaken -> "Vehicle plate already registered"
+        else -> null
+    }
+    val licenseError = if (licenseTaken) "Driving license already registered" else null
+    val passwordError = if (password.isNotEmpty() && password.length < 4) "Password must be at least 4 characters" else null
 
     Box(
         modifier = Modifier
@@ -652,6 +694,8 @@ fun RegisterDriverScreen(
                     onValueChange = { name = it; errorMsg = null },
                     label = { Text(strings.fullNameLabel, style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    isError = nameError != null,
+                    supportingText = nameError?.let { msg -> { Text(msg, color = colors.destructive) } },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
@@ -665,6 +709,8 @@ fun RegisterDriverScreen(
                     onValueChange = { phone = it.filter(Char::isDigit).take(10); errorMsg = null },
                     label = { Text(strings.phoneLabel, style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    isError = phoneError != null,
+                    supportingText = phoneError?.let { msg -> { Text(msg, color = colors.destructive) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
@@ -680,6 +726,8 @@ fun RegisterDriverScreen(
                     label = { Text(strings.vehiclePlateLabel, style = MaterialTheme.typography.bodySmall) },
                     placeholder = { Text("KL-07-CD-5678", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.DirectionsBus, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    isError = plateError != null,
+                    supportingText = plateError?.let { msg -> { Text(msg, color = colors.destructive) } },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
@@ -694,6 +742,8 @@ fun RegisterDriverScreen(
                     label = { Text(strings.licenseLabel, style = MaterialTheme.typography.bodySmall) },
                     placeholder = { Text("DL-KL07-202200192", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Filled.Badge, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    isError = licenseError != null,
+                    supportingText = licenseError?.let { msg -> { Text(msg, color = colors.destructive) } },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
@@ -716,6 +766,8 @@ fun RegisterDriverScreen(
                             )
                         }
                     },
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { msg -> { Text(msg, color = colors.destructive) } },
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
@@ -738,13 +790,26 @@ fun RegisterDriverScreen(
 
                 Spacer(Modifier.height(12.dp))
                 VahanButton(
-                    text = strings.btnSubmitRegistration,
+                    text = if (isSubmitting) "Submitting..." else strings.btnSubmitRegistration,
                     tag = "register_submit_button",
+                    enabled = !isSubmitting,
                     onClick = {
-                        if (name.isBlank() || phone.length < 10 || plate.isBlank() || password.isBlank()) {
-                            errorMsg = "Please fill in all required fields"
-                        } else {
-                            onRegister(name, phone, plate, license, password)
+                        when {
+                            name.trim().length < 2 -> errorMsg = "Please enter your full name"
+                            phone.length < 10 -> errorMsg = "Please enter a valid 10-digit phone number"
+                            phoneTaken -> errorMsg = "Phone number already registered"
+                            plate.trim().length < 4 -> errorMsg = "Please enter a valid vehicle plate"
+                            plateTaken -> errorMsg = "Vehicle plate already registered"
+                            licenseTaken -> errorMsg = "Driving license already registered"
+                            password.length < 4 -> errorMsg = "Password must be at least 4 characters"
+                            else -> {
+                                isSubmitting = true
+                                errorMsg = null
+                                onRegister(name, phone, plate, license, password) { err ->
+                                    isSubmitting = false
+                                    errorMsg = err
+                                }
+                            }
                         }
                     },
                 )
