@@ -188,8 +188,8 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         vehiclePlate: String,
         licenseNumber: String,
         password: String,
-        onRegistered: (UserEntity) -> Unit,
         onError: (String) -> Unit = {},
+        onRegistered: (UserEntity) -> Unit,
     ) = viewModelScope.launch {
         try {
             val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, password)
