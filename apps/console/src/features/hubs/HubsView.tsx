@@ -4,7 +4,7 @@ import { HubLocation } from "../../shared/api/types";
 import { Modal } from "../../shared/ui/Modal";
 import { useToast } from "../../shared/ui/Toast";
 import { useLanguage } from "../../shared/i18n/LanguageContext";
-import { PlusIcon, SearchIcon, MapPinIcon } from "../../shared/icons";
+import { PlusIcon, SearchIcon } from "../../shared/icons";
 
 export const HubsView: React.FC = () => {
   const { showToast } = useToast();
@@ -111,8 +111,6 @@ export const HubsView: React.FC = () => {
     const matchesState = filterState === "all" || (filterState === "Kerala" ? h.state === "Kerala" : h.state !== "Kerala");
     return matchesSearch && matchesState;
   });
-
-  const states = Array.from(new Set(hubs.map((h) => h.state)));
 
   return (
     <div className="page-wrap" style={{ padding: "24px 28px" }}>

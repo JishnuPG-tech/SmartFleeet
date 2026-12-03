@@ -14,7 +14,6 @@ import {
   HubLocation,
 } from './types';
 import {
-  INITIAL_DRIVERS,
   INITIAL_VEHICLES,
   INITIAL_SHIPMENTS,
   INITIAL_ALERTS,
@@ -92,13 +91,13 @@ class FleetStore {
       id: "DRV-001",
       name: "Jishnu",
       phone: "+91 98765 43210",
-      dlNo: "DL-KL07-202400999",
       status: "Available",
       vehicle: "KL-07-CD-5678",
-      dlExpiry: "2030-12-31",
-      currentLocation: [76.27, 9.93],
-      totalTrips: 0,
-      onTimeRate: 100,
+      lic: "DL-KL07-202400999",
+      licExp: "2030-12-31",
+      onTime: 100,
+      trips: 0,
+      version: "1.0.19",
     },
   ];
 
