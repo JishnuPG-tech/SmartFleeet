@@ -169,6 +169,15 @@ fun SmartFleetApp(
             )
         }
 
+        LaunchedEffect(currentUser?.id, currentUser?.role, currentUser?.status) {
+            if (currentUser != null && (currentUser.role == "admin" || currentUser.status == "pending")) {
+                while (true) {
+                    viewModel.syncRemoteDrivers()
+                    kotlinx.coroutines.delay(4000)
+                }
+            }
+        }
+
         when {
             !state.preferences.hasCompletedOnboarding && currentUser == null -> {
                 OnboardingScreen(

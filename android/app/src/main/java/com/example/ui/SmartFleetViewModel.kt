@@ -211,9 +211,13 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         prefsRepository.setLoggedInUserId(null)
     }
 
+    fun syncRemoteDrivers() = viewModelScope.launch {
+        repository.pullRemoteUsers(null)
+    }
+
     fun checkApprovalStatus(onStatus: (String) -> Unit) = viewModelScope.launch {
         val id = uiState.value.preferences.loggedInUserId ?: return@launch
-        repository.pullRemoteUsers()
+        repository.pullRemoteUsers(null)
         val fresh = repository.getUserById(id)
         onStatus(fresh?.status ?: "pending")
     }

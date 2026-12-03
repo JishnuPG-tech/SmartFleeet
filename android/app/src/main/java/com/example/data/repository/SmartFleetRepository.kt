@@ -187,9 +187,16 @@ class SmartFleetRepository(
         newUser
     }
 
-    suspend fun approveDriver(driverId: String) = withContext(Dispatchers.IO) {
+    suspend fun approveDriver(driverId: String, authToken: String? = null) = withContext(Dispatchers.IO) {
         val driver = dao.getUserById(driverId) ?: return@withContext
         dao.updateUser(driver.copy(status = "available", online = true))
+
+        val edgeApi = RemoteClientFactory.createEdgeApi()
+        if (edgeApi != null && !authToken.isNullOrBlank()) {
+            runCatching {
+                edgeApi.approveDriver("Bearer $authToken", driverId)
+            }
+        }
 
         if (backendMode == SyncBackendMode.SUPABASE_DIRECT && supabaseApi != null) {
             runCatching {
@@ -817,7 +824,50 @@ class SmartFleetRepository(
         result
     }
 
-    suspend fun pullRemoteUsers(): Unit = withContext(Dispatchers.IO) {
+    suspend fun pullRemoteUsers(authToken: String? = null): Unit = withContext(Dispatchers.IO) {
+        val edgeApi = RemoteClientFactory.createEdgeApi()
+        if (edgeApi != null && !authToken.isNullOrBlank()) {
+            runCatching {
+                val resp = edgeApi.getAllDrivers("Bearer $authToken")
+                if (resp.isSuccessful) {
+                    val drivers = resp.body().orEmpty()
+                    for (d in drivers) {
+                        val mappedStatus = when (d.status.lowercase()) {
+                            "pending_verification", "pending" -> "pending"
+                            "suspended", "blocked", "inactive" -> "blocked"
+                            "active", "approved" -> "available"
+                            else -> d.status
+                        }
+                        val existing = dao.getUserById(d.userId)
+                        if (existing != null) {
+                            dao.updateUser(
+                                existing.copy(
+                                    name = d.name,
+                                    phone = d.phone,
+                                    vehiclePlate = d.vehiclePlate ?: existing.vehiclePlate,
+                                    licenseNumber = d.licenseNo ?: existing.licenseNumber,
+                                    status = mappedStatus,
+                                )
+                            )
+                        } else {
+                            dao.upsertUser(
+                                UserEntity(
+                                    id = d.userId,
+                                    role = "driver",
+                                    name = d.name,
+                                    phone = d.phone,
+                                    pinHash = "123456",
+                                    vehiclePlate = d.vehiclePlate.orEmpty(),
+                                    licenseNumber = d.licenseNo.orEmpty(),
+                                    status = mappedStatus,
+                                    online = mappedStatus == "available",
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext
         runCatching {
             val key = BuildConfig.SUPABASE_ANON_KEY
