@@ -27,8 +27,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val priorHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("SmartFleetCrash", "FATAL CRASH on thread " + thread.name, throwable)
+            priorHandler?.uncaughtException(thread, throwable)
         }
         enableEdgeToEdge()
 

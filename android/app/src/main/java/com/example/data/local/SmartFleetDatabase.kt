@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HubEntity::class,
     ],
     version = 4,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class SmartFleetDatabase : RoomDatabase() {
     abstract fun dao(): SmartFleetDao
