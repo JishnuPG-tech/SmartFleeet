@@ -866,6 +866,12 @@ Deno.serve(async (req: Request) => {
           message: `Trip ${shipmentId}: ${origin} -> ${destination}`,
           type: "dispatch",
         });
+        await sendFcmToUsers(
+          [driverId],
+          "New Shipment Assigned",
+          `Trip ${shipmentId}: ${origin} -> ${destination}`,
+          { event_id: `dispatch_${shipmentId}`, event_type: "job_assigned", entity_id: shipmentId }
+        );
       }
 
       return jsonResponse({ success: true, code: shipmentId, shipment: data }, 201);
