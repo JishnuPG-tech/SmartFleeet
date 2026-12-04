@@ -173,47 +173,44 @@ object OtaUpdateManager {
                 return@withContext
             }
 
-            var currentUrl = info.apkUrl
-            var connection: HttpURLConnection
-            var redirects = 0
-            while (true) {
-                val u = URL(currentUrl)
-                connection = (u.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "SmartFleet-OTA/1.0")
-                }
-                connection.connect()
-                val code = connection.responseCode
-                if (code in listOf(HttpURLConnection.HTTP_MOVED_PERM, HttpURLConnection.HTTP_MOVED_TEMP, HttpURLConnection.HTTP_SEE_OTHER, 307, 308)) {
-                    val location = connection.getHeaderField("Location")
-                    if (!location.isNullOrBlank() && redirects < 5) {
-                        currentUrl = location
-                        redirects++
-                        connection.disconnect()
-                        continue
-                    }
-                }
-                break
-            }
+            val tmpFile = File(updateDir, "smartfleet-v${info.versionName}.apk.tmp")
+            val client = okhttp3.OkHttpClient.Builder()
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
 
-            val totalBytes = connection.contentLengthLong
-            var downloadedBytes = 0L
+            val request = okhttp3.Request.Builder()
+                .url(info.apkUrl)
+                .header("User-Agent", "SmartFleet-OTA/1.0")
+                .build()
 
-            connection.inputStream.use { input ->
-                FileOutputStream(destFile).use { output ->
-                    val buffer = ByteArray(8192)
-                    var read: Int
-                    while (input.read(buffer).also { read = it } != -1) {
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-                        if (totalBytes > 0) {
-                            _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("HTTP ${response.code}: ${response.message}")
+                }
+                val body = response.body ?: throw IllegalStateException("Empty response body")
+                val totalBytes = body.contentLength()
+                var downloadedBytes = 0L
+
+                body.byteStream().use { input ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buffer = ByteArray(16384)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            output.write(buffer, 0, read)
+                            downloadedBytes += read
+                            if (totalBytes > 0) {
+                                _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
+                            }
                         }
                     }
                 }
             }
+
+            if (destFile.exists()) destFile.delete()
+            tmpFile.renameTo(destFile)
 
             _downloadProgress.value = 1.0f
             _downloadedFile.value = destFile
