@@ -36,6 +36,38 @@ function getCorsHeaders(req?: Request) {
 const corsHeaders = getCorsHeaders();
 
 const FCM_SERVICE_ACCOUNT_RAW = Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "";
+const TWILIO_ACCOUNT_SID = Deno.env.get("TWILIO_ACCOUNT_SID") ?? "";
+const TWILIO_AUTH_TOKEN = Deno.env.get("TWILIO_AUTH_TOKEN") ?? "";
+const TWILIO_VERIFY_SERVICE_SID = Deno.env.get("TWILIO_VERIFY_SERVICE_SID") ?? "";
+
+function normalizeE164(phone: unknown): string | null {
+  if (typeof phone !== "string" || !phone.trim().startsWith("+")) return null;
+  const digits = phone.replace(/\D/g, "");
+  return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : null;
+}
+
+async function twilioVerify(action: "Verifications" | "VerificationCheck", fields: Record<string, string>) {
+  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_VERIFY_SERVICE_SID) {
+    return { error: errorResponse("OTP delivery is not configured", 503), approved: false };
+  }
+  const authorization = btoa(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`);
+  const response = await fetch(
+    `https://verify.twilio.com/v2/Services/${encodeURIComponent(TWILIO_VERIFY_SERVICE_SID)}/${action}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${authorization}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams(fields),
+    },
+  );
+  if (!response.ok) {
+    return { error: errorResponse("OTP provider request failed", 502), approved: false };
+  }
+  const result = await response.json();
+  return { error: null, approved: result.status === "approved" };
+}
 
 async function getFcmAccessToken(sa: { client_email: string; private_key: string }): Promise<string | null> {
   try {
@@ -111,6 +143,16 @@ async function sendFcmToUsers(
               token: row.token,
               notification: { title, body },
               data,
+              android: {
+                priority: "high",
+                notification: {
+                  sound: "default",
+                  channel_id: "smartfleet_dispatch_alerts",
+                  default_sound: true,
+                  default_vibrate_timings: true,
+                  notification_priority: "PRIORITY_MAX",
+                },
+              },
             },
           }),
         });
@@ -184,7 +226,12 @@ async function getUserFromAuthHeader(req: Request) {
     const payloadPad = payloadBase64.padEnd(payloadBase64.length + (4 - (payloadBase64.length % 4)) % 4, "=");
     const payload = JSON.parse(atob(payloadPad));
 
-    if (typeof payload.exp === "number" && Date.now() >= payload.exp * 1000) {
+    if (
+      typeof payload.exp !== "number" ||
+      Date.now() >= payload.exp * 1000 ||
+      typeof payload.sub !== "string" ||
+      typeof payload.role !== "string"
+    ) {
       return null;
     }
 
@@ -250,15 +297,15 @@ Deno.serve(async (req: Request) => {
       const { data: user, error } = await userQuery.single();
 
       if (error || !user) return errorResponse("Invalid email or password", 401);
+      if (user.status !== "active") return errorResponse("Account is inactive", 403);
       if (!["super_admin", "dispatcher", "admin"].includes(user.role)) {
         return errorResponse("Access denied: Admin credentials required", 403);
       }
 
       let match = false;
-      if (user.password_hash === password || user.pin_hash === password) {
-        match = true;
-      } else if (user.password_hash) {
-        match = await hasher.compare(password, user.password_hash).catch(() => false);
+      const passwordHash = user.password_hash || user.pin_hash;
+      if (passwordHash) {
+        match = await hasher.compare(password, passwordHash).catch(() => false);
       }
 
       if (!match) return errorResponse("Invalid email or password", 401);
@@ -313,6 +360,7 @@ Deno.serve(async (req: Request) => {
       if (user.status === "suspended" || user.status === "blocked") {
         return errorResponse("Your account has been suspended. Contact office.", 403);
       }
+      if (user.status !== "active") return errorResponse("Your account is not active", 403);
 
       let match = false;
       if (user.password_hash) {
@@ -389,7 +437,7 @@ Deno.serve(async (req: Request) => {
     // 3c. REGISTER / REVOKE DEVICE TOKEN (FCM)
     if (req.method === "POST" && path === "/auth/device-token") {
       const authUser = await getUserFromAuthHeader(req);
-      if (!authUser) return errorResponse("Authentication required", 401);
+      if (!authUser?.sub) return errorResponse("Authentication required", 401);
       const body = await req.json();
       const { installationId, token, platform = "android" } = body;
       if (!installationId || !token) {
@@ -481,7 +529,6 @@ Deno.serve(async (req: Request) => {
         phone: cleanPhone,
         name: fullName.trim(),
         role: "driver",
-        password_hash: passHash,
         pin_hash: passHash,
         status: "pending_verification",
         plate: cleanPlate,
@@ -603,23 +650,317 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(data || []);
     }
 
+    if (req.method === "GET" && path === "/vehicles") {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
+      const { data, error } = await supabase
+        .from("vehicles")
+        .select("*")
+        .order("reg_no", { ascending: true });
+
+      if (error) return errorResponse("Unable to load vehicles", 500);
+      return jsonResponse(data || []);
+    }
+
+    if (req.method === "GET" && path === "/admin/releases") {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+
+      const { data, error } = await supabase
+        .from("app_releases")
+        .select("*")
+        .order("version_code", { ascending: false });
+
+      if (error) return errorResponse("Unable to load app releases", 500);
+      return jsonResponse(data || []);
+    }
+
+    if (req.method === "POST" && path === "/admin/releases") {
+      const { error: authErr, user } = await requireAdmin();
+      if (authErr) return authErr;
+      if (user?.role !== "super_admin") return errorResponse("Super administrator role required", 403);
+
+      const body = await req.json();
+      const flavor = body.flavor;
+      const versionCode = Number(body.version_code);
+      const minSupportedVersionCode = Number(body.min_supported_version_code);
+      const fileSizeBytes = Number(body.file_size_bytes);
+      const rolloutPercentage = Number(body.rollout_percentage);
+      const sha256Checksum = String(body.sha256_checksum ?? "");
+      const apkUrl = String(body.apk_url ?? "");
+      if (
+        !["direct", "play"].includes(flavor) ||
+        !Number.isInteger(versionCode) || versionCode < 1 ||
+        !Number.isInteger(minSupportedVersionCode) || minSupportedVersionCode < 1 ||
+        minSupportedVersionCode > versionCode ||
+        !Number.isInteger(fileSizeBytes) || fileSizeBytes < 1 ||
+        !Number.isInteger(rolloutPercentage) || rolloutPercentage < 0 || rolloutPercentage > 100 ||
+        !/^https:\/\//i.test(apkUrl) ||
+        !/^[0-9a-f]{64}$/i.test(sha256Checksum) ||
+        typeof body.version_name !== "string" || !body.version_name.trim()
+      ) {
+        return errorResponse("Invalid app release metadata", 400);
+      }
+
+      const { data, error } = await supabase
+        .from("app_releases")
+        .upsert({
+          flavor,
+          version_code: versionCode,
+          version_name: body.version_name.trim(),
+          min_supported_version_code: minSupportedVersionCode,
+          apk_url: apkUrl,
+          sha256_checksum: sha256Checksum.toLowerCase(),
+          file_size_bytes: fileSizeBytes,
+          release_notes_en: String(body.release_notes_en ?? ""),
+          release_notes_ml: String(body.release_notes_ml ?? ""),
+          rollout_percentage: rolloutPercentage,
+          is_halted: false,
+        }, { onConflict: "flavor,version_code" })
+        .select()
+        .single();
+
+      if (error) return errorResponse("Unable to publish app release", 500);
+      return jsonResponse(data, 201);
+    }
+
     // 9. LIST SHIPMENTS
     if (req.method === "GET" && path === "/shipments") {
       const authUser = await getUserFromAuthHeader(req);
       if (!authUser) return errorResponse("Authentication required", 401);
-      const { data, error } = await supabase
+      if (!["super_admin", "dispatcher", "admin", "driver"].includes(String(authUser.role))) {
+        return errorResponse("Forbidden", 403);
+      }
+      let query = supabase
         .from("shipments")
         .select("*")
         .order("created_at", { ascending: false });
+      if (authUser.role === "driver") query = query.eq("assigned_driver_id", authUser.sub);
+      const { data, error } = await query;
 
       if (error) return errorResponse(error.message, 500);
       return jsonResponse(data || []);
     }
 
+    if (req.method === "POST" && path === "/shipments") {
+      const actor = await getUserFromAuthHeader(req);
+      if (!actor?.sub) return errorResponse("Authentication required", 401);
+      const body = await req.json();
+      const origin = String(body.from ?? body.origin ?? "").trim();
+      const destination = String(body.to ?? body.destination ?? "").trim();
+      const goodsType = String(body.goods ?? body.goodsType ?? "General Freight").trim();
+      const weightTons = Number(body.wt ?? body.weightTons ?? 0);
+      const distanceKm = Number(body.distanceKm ?? 0);
+      const recipientPhone = String(body.cphone ?? body.recipientPhone ?? "").trim();
+      const status = String(body.status ?? "created").toLowerCase();
+      const requestedId = typeof body.id === "string" && body.id.trim()
+        ? body.id.trim()
+        : `SHP-${crypto.randomUUID()}`;
+      if (
+        !origin || !destination || !goodsType ||
+        !Number.isFinite(weightTons) || weightTons <= 0 ||
+        !Number.isFinite(distanceKm) || distanceKm < 0
+      ) {
+        return errorResponse("Invalid shipment details", 400);
+      }
+      if (recipientPhone && !normalizeE164(recipientPhone)) {
+        return errorResponse("Recipient phone must be a valid E.164 number", 400);
+      }
+
+      const { data: existingShipment, error: existingError } = await supabase
+        .from("shipments")
+        .select("id, assigned_driver_id, status")
+        .eq("id", requestedId)
+        .maybeSingle();
+      if (existingError) return errorResponse("Unable to validate shipment state", 500);
+      if (existingShipment) {
+        const validDriverStatuses = ["accepted", "reached_pickup", "loaded", "in_transit", "transit", "reached_drop"];
+        if (
+          actor.role !== "driver" ||
+          existingShipment.assigned_driver_id !== actor.sub ||
+          !validDriverStatuses.includes(status)
+        ) {
+          return errorResponse("Shipment cannot be updated by this account", 403);
+        }
+        const { data, error } = await supabase
+          .from("shipments")
+          .update({
+            status,
+            current_milestone: status,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", requestedId)
+          .eq("assigned_driver_id", actor.sub)
+          .select()
+          .single();
+        if (error || !data) return errorResponse("Unable to update assigned shipment", 409);
+        return jsonResponse({ success: true, code: data.id, shipment: data });
+      }
+
+      if (!["super_admin", "dispatcher", "admin"].includes(String(actor.role))) {
+        return errorResponse("Admin or dispatcher role required", 403);
+      }
+      if (!["created", "assigned"].includes(status)) return errorResponse("Invalid initial shipment status", 400);
+
+      const driverId = typeof (body.driver ?? body.assigned_driver_id) === "string"
+        ? String(body.driver ?? body.assigned_driver_id)
+        : null;
+      const vehicleReg = typeof (body.vehicle ?? body.assigned_vehicle_reg) === "string"
+        ? String(body.vehicle ?? body.assigned_vehicle_reg)
+        : null;
+      let driver: Record<string, unknown> | null = null;
+      if (driverId) {
+        const { data, error } = await supabase
+          .from("drivers")
+          .select("user_id, name, phone, status, availability")
+          .eq("user_id", driverId)
+          .single();
+        if (error || !data || data.status !== "active" || data.availability !== "available") {
+          return errorResponse("Selected driver is unavailable", 409);
+        }
+        driver = data;
+      }
+      if (vehicleReg) {
+        const { data, error } = await supabase
+          .from("vehicles")
+          .select("reg_no, status")
+          .eq("reg_no", vehicleReg)
+          .single();
+        if (error || !data || data.status !== "available") {
+          return errorResponse("Selected vehicle is unavailable", 409);
+        }
+      }
+
+      const shipmentId = requestedId;
+      const { data, error } = await supabase
+        .from("shipments")
+        .insert({
+          id: shipmentId,
+          origin,
+          destination,
+          goods_type: goodsType,
+          weight_tons: weightTons,
+          distance_km: distanceKm,
+          status: driverId ? "assigned" : "created",
+          current_milestone: driverId ? "assigned" : "created",
+          reporting_time: body.sched || null,
+          pickup_address: String(body.pickupAddress ?? origin),
+          drop_address: String(body.dropAddress ?? destination),
+          assigned_driver_id: driverId,
+          assigned_driver_name: driver?.name ?? null,
+          assigned_driver_phone: driver?.phone ?? null,
+          assigned_vehicle_reg: vehicleReg,
+          recipient_phone: recipientPhone || null,
+        })
+        .select()
+        .single();
+      if (error) return errorResponse("Unable to create shipment", 500);
+
+      if (driverId) {
+        await supabase.from("notifications").insert({
+          user_id: driverId,
+          shipment_id: shipmentId,
+          title: "New Shipment Assigned",
+          message: `Trip ${shipmentId}: ${origin} -> ${destination}`,
+          type: "dispatch",
+        });
+      }
+
+      return jsonResponse({ success: true, code: shipmentId, shipment: data }, 201);
+    }
+
+    if (req.method === "GET" && path === "/notifications") {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub) return errorResponse("Authentication required", 401);
+      let query = supabase
+        .from("notifications")
+        .select("id, user_id, shipment_id, title, message, type, read, created_at")
+        .eq("user_id", user.sub)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (url.searchParams.get("unread") === "true") query = query.eq("read", false);
+
+      const { data, error } = await query;
+      if (error) return errorResponse("Unable to load notifications", 500);
+      return jsonResponse(data || []);
+    }
+
+    if (req.method === "POST" && path.match(/^\/notifications\/[^/]+\/read$/)) {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub) return errorResponse("Authentication required", 401);
+      const notificationId = path.split("/")[2];
+      const { data, error } = await supabase
+        .from("notifications")
+        .update({ read: true })
+        .eq("id", notificationId)
+        .eq("user_id", user.sub)
+        .select("id")
+        .maybeSingle();
+      if (error) return errorResponse("Unable to update notification", 500);
+      if (!data) return errorResponse("Notification not found", 404);
+      return jsonResponse({ success: true });
+    }
+
+    if (req.method === "POST" && path === "/driver/sos") {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
+      const body = await req.json();
+      const shipmentId = typeof body.shipmentId === "string" ? body.shipmentId : null;
+      const lat = body.lat == null ? null : Number(body.lat);
+      const lng = body.lng == null ? null : Number(body.lng);
+      if (
+        (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+        (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) ||
+        ((lat === null) !== (lng === null))
+      ) {
+        return errorResponse("Invalid SOS coordinates", 400);
+      }
+
+      if (shipmentId) {
+        const { data: shipment } = await supabase
+          .from("shipments")
+          .select("id")
+          .eq("id", shipmentId)
+          .eq("assigned_driver_id", user.sub)
+          .maybeSingle();
+        if (!shipment) return errorResponse("Shipment not found", 404);
+      }
+      const { data: driver } = await supabase.from("drivers").select("name").eq("user_id", user.sub).single();
+      const { data: admins, error: adminsError } = await supabase
+        .from("users")
+        .select("id")
+        .in("role", ["dispatcher", "super_admin", "admin"])
+        .eq("status", "active");
+      if (adminsError) return errorResponse("Unable to notify dispatch", 500);
+      const adminIds = (admins || []).map((admin: { id: string }) => admin.id);
+      if (adminIds.length === 0) return errorResponse("No active dispatch contacts are available", 503);
+
+      const suffix = lat === null ? "" : ` Location: ${lat.toFixed(5)}, ${lng!.toFixed(5)}.`;
+      const title = `Driver SOS: ${driver?.name || "Driver"}`;
+      const message = `Emergency assistance requested${shipmentId ? ` for shipment ${shipmentId}` : ""}.${suffix}`;
+      const { error } = await supabase.from("notifications").insert(
+        adminIds.map((adminId: string) => ({
+          user_id: adminId,
+          shipment_id: shipmentId,
+          title,
+          message,
+          type: "sos",
+        })),
+      );
+      if (error) return errorResponse("Unable to record SOS alert", 500);
+      await sendFcmToUsers(adminIds, title, message, {
+        event_id: `sos_${user.sub}_${Date.now()}`,
+        event_type: "sos",
+        entity_id: shipmentId || user.sub,
+      });
+      return jsonResponse({ success: true }, 201);
+    }
+
     // 10. DRIVER CURRENT JOB
     if (req.method === "GET" && path === "/driver/current-job") {
       const user = await getUserFromAuthHeader(req);
-      if (!user?.sub) return errorResponse("Authentication required", 401);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
       let query = supabase
         .from("shipments")
         .select("*")
@@ -627,7 +968,7 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false })
         .limit(1);
 
-      query = query.or(`assigned_driver_id.eq.${user.sub},assigned_driver_phone.eq.${user.phone || ""}`);
+      query = query.eq("assigned_driver_id", user.sub);
 
       const { data, error } = await query.single();
       if (error || !data) {
@@ -639,12 +980,12 @@ Deno.serve(async (req: Request) => {
     // 11. DRIVER MILESTONE UPDATE & INSTANT NOTIFICATION
     if (req.method === "POST" && path.match(/^\/driver\/trips\/[^\/]+\/milestone$/)) {
       const user = await getUserFromAuthHeader(req);
-      if (!user?.sub) return errorResponse("Authentication required", 401);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
       const shipmentId = path.split("/")[3];
       const body = await req.json();
       const { milestone } = body;
 
-      const validMilestones = ["accepted", "reached_pickup", "loaded", "in_transit", "transit", "reached_drop", "delivered"];
+      const validMilestones = ["accepted", "reached_pickup", "loaded", "in_transit", "transit", "reached_drop", "rejected"];
       if (!validMilestones.includes(milestone)) {
         return errorResponse("Invalid milestone: " + milestone, 400);
       }
@@ -658,22 +999,34 @@ Deno.serve(async (req: Request) => {
         .from("shipments")
         .update(updateData)
         .eq("id", shipmentId)
+        .eq("assigned_driver_id", user.sub)
         .select("*")
         .single();
 
-      if (error) return errorResponse(error.message, 500);
+      if (error || !updatedShipment) return errorResponse("Assigned shipment not found", 404);
+      if (milestone === "rejected") {
+        await supabase.from("drivers").update({ availability: "available" }).eq("user_id", user.sub);
+      }
 
       // Instant Push Notification for Admin / Dispatcher
       const { data: admins } = await supabase.from("users").select("id").in("role", ["dispatcher", "super_admin", "admin"]);
       if (admins && admins.length > 0) {
-        const notifs = admins.map((adm: any) => ({
-          user_id: adm.id,
+        const adminIds = admins.map((adm: any) => adm.id);
+        const notifs = adminIds.map((aId: string) => ({
+          user_id: aId,
           shipment_id: shipmentId,
           title: `Milestone: ${milestone.toUpperCase()}`,
           message: `Trip ${shipmentId} updated to ${milestone}`,
           type: "milestone",
         }));
         await supabase.from("notifications").insert(notifs);
+
+        await sendFcmToUsers(
+          adminIds,
+          `Trip Milestone: ${milestone.toUpperCase()}`,
+          `Driver updated trip ${shipmentId} status to ${milestone}.`,
+          { event_id: `ms_${shipmentId}_${Date.now()}`, event_type: "shipment_updated", entity_id: shipmentId }
+        );
       }
 
       return jsonResponse({
@@ -687,15 +1040,47 @@ Deno.serve(async (req: Request) => {
 
     // 12. ASSIGN TASK TO DRIVER & INSTANT PUSH NOTIFICATION
     if (req.method === "POST" && path.match(/^\/shipments\/[^\/]+\/assign$/)) {
-      const shipmentId = path.split("/")[3];
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+      const shipmentId = path.split("/")[2];
       const body = await req.json();
-      const { driverId, driverName, driverPhone, vehiclePlate } = body;
+      const driverId = typeof body.driverId === "string" ? body.driverId : "";
+      const vehicleReg = typeof body.vehiclePlate === "string" ? body.vehiclePlate : "";
+      if (!driverId || !vehicleReg) return errorResponse("Driver and vehicle are required", 400);
+
+      const { data: driver, error: driverError } = await supabase
+        .from("drivers")
+        .select("user_id, name, phone, status, availability")
+        .eq("user_id", driverId)
+        .single();
+      if (driverError || !driver || driver.status !== "active" || driver.availability !== "available") {
+        return errorResponse("Selected driver is unavailable", 409);
+      }
+
+      const { data: vehicle, error: vehicleError } = await supabase
+        .from("vehicles")
+        .select("reg_no, status")
+        .eq("reg_no", vehicleReg)
+        .single();
+      if (vehicleError || !vehicle || vehicle.status !== "available") {
+        return errorResponse("Selected vehicle is unavailable", 409);
+      }
+
+      const { data: currentShipment } = await supabase
+        .from("shipments")
+        .select("id, status")
+        .eq("id", shipmentId)
+        .maybeSingle();
+      if (!currentShipment) return errorResponse("Shipment not found", 404);
+      if (["delivered", "cancelled", "failed"].includes(currentShipment.status)) {
+        return errorResponse("Shipment cannot be assigned in its current state", 409);
+      }
 
       const updateData: Record<string, unknown> = {
         assigned_driver_id: driverId,
-        assigned_driver_name: driverName,
-        assigned_driver_phone: driverPhone,
-        assigned_vehicle_reg: vehiclePlate,
+        assigned_driver_name: driver.name,
+        assigned_driver_phone: driver.phone,
+        assigned_vehicle_reg: vehicle.reg_no,
         status: "assigned",
         current_milestone: "assigned",
         updated_at: new Date().toISOString(),
@@ -718,45 +1103,147 @@ Deno.serve(async (req: Request) => {
           message: `Trip ${shipmentId}: ${shipment.origin} -> ${shipment.destination}`,
           type: "dispatch",
         });
+
+        await sendFcmToUsers(
+          [driverId],
+          "New Shipment Assigned",
+          `Trip ${shipmentId}: Route from ${shipment.origin} to ${shipment.destination}. Tap to view details.`,
+          { event_id: `assign_${shipmentId}`, event_type: "job_assigned", entity_id: shipmentId }
+        );
       }
 
+      await supabase.from("vehicles").update({ status: "on_trip" }).eq("reg_no", vehicleReg);
+      return jsonResponse({ success: true, shipment });
+    }
+
+    if (req.method === "POST" && path.match(/^\/shipments\/[^/]+\/cancel$/)) {
+      const { error: authErr } = await requireAdmin();
+      if (authErr) return authErr;
+      const shipmentId = path.split("/")[2];
+      const body = await req.json();
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (reason.length < 3 || reason.length > 500) {
+        return errorResponse("A cancellation reason of 3-500 characters is required", 400);
+      }
+
+      const { data: current, error: currentError } = await supabase
+        .from("shipments")
+        .select("id, status, assigned_driver_id, assigned_vehicle_reg")
+        .eq("id", shipmentId)
+        .maybeSingle();
+      if (currentError) return errorResponse("Unable to load shipment", 500);
+      if (!current) return errorResponse("Shipment not found", 404);
+      if (["delivered", "cancelled"].includes(current.status)) {
+        return errorResponse("Shipment cannot be cancelled in its current state", 409);
+      }
+
+      const { data: shipment, error } = await supabase
+        .from("shipments")
+        .update({
+          status: "cancelled",
+          current_milestone: "cancelled",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", shipmentId)
+        .select()
+        .single();
+      if (error || !shipment) return errorResponse("Unable to cancel shipment", 500);
+
+      if (current.assigned_driver_id) {
+        await supabase.from("drivers")
+          .update({ availability: "available" })
+          .eq("user_id", current.assigned_driver_id);
+        await supabase.from("notifications").insert({
+          user_id: current.assigned_driver_id,
+          shipment_id: shipmentId,
+          title: "Shipment Cancelled",
+          message: `Shipment ${shipmentId} was cancelled by dispatch. Reason: ${reason}`,
+          type: "dispatch",
+        });
+      }
+      if (current.assigned_vehicle_reg) {
+        await supabase.from("vehicles")
+          .update({ status: "available" })
+          .eq("reg_no", current.assigned_vehicle_reg);
+      }
       return jsonResponse({ success: true, shipment });
     }
 
     // 13. TRACKING PINGS BATCH
     if (req.method === "POST" && path === "/tracking/pings") {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
       const body = await req.json();
-      const pings = Array.isArray(body) ? body : body.pings || [];
-      if (pings.length > 0) {
-        const rows = pings.map((p: any) => ({
-          shipment_id: p.shipmentId || p.shipment_id || null,
-          driver_id: p.driverId || p.driver_id || null,
-          lat: Number(p.latitude || p.lat || 0),
-          lng: Number(p.longitude || p.lng || 0),
-          speed_kmh: Number(p.speed || p.speedKmh || p.speed_kmh || 0),
-          bearing: Number(p.bearing || p.heading || 0),
-          accuracy: Number(p.accuracy || 5.0),
-          recorded_at: p.recordedAt || p.recorded_at || new Date().toISOString(),
-        }));
-        await supabase.from("location_pings").insert(rows);
-
-        const latestPing = pings[pings.length - 1];
-        const drvId = latestPing.driverId || latestPing.driver_id;
-        if (drvId) {
-          await supabase.from("drivers").update({
-            current_lat: Number(latestPing.latitude || latestPing.lat || 0),
-            current_lng: Number(latestPing.longitude || latestPing.lng || 0),
-            speed_kmh: Number(latestPing.speed || latestPing.speedKmh || latestPing.speed_kmh || 0),
-            last_seen_at: new Date().toISOString(),
-          }).eq("user_id", drvId);
-        }
+      const pings = Array.isArray(body)
+        ? body
+        : Array.isArray(body.pings)
+          ? body.pings
+          : body.shipmentId || body.shipment_id
+            ? [body]
+            : [];
+      if (!Array.isArray(pings) || pings.length === 0 || pings.length > 100) {
+        return errorResponse("Tracking batch must contain between 1 and 100 points", 400);
       }
+      const shipmentIds = [...new Set(pings.map((p: any) => String(p.shipmentId || p.shipment_id || "")))];
+      if (shipmentIds.some((id) => !id)) return errorResponse("Every ping requires a shipmentId", 400);
+      const { data: assignedShipments, error: assignmentError } = await supabase
+        .from("shipments")
+        .select("id")
+        .in("id", shipmentIds)
+        .eq("assigned_driver_id", user.sub)
+        .not("status", "in", '("delivered","cancelled","failed")');
+      if (assignmentError) return errorResponse("Unable to validate shipment assignment", 500);
+      const assignedIds = new Set((assignedShipments || []).map((s: { id: string }) => s.id));
+      if (shipmentIds.some((id) => !assignedIds.has(id))) {
+        return errorResponse("One or more shipments are not assigned to this driver", 403);
+      }
+      const rows: Array<Record<string, unknown>> = [];
+      for (const p of pings) {
+        const lat = Number(p?.latitude ?? p?.lat);
+        const lng = Number(p?.longitude ?? p?.lng);
+        const speed = Number(p?.speed ?? p?.speedKmh ?? p?.speed_kmh ?? 0);
+        if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 || !Number.isFinite(speed) || speed < 0) {
+          return errorResponse("Invalid tracking coordinates or speed", 400);
+        }
+        rows.push({
+          shipment_id: String(p.shipmentId || p.shipment_id),
+          driver_id: user.sub,
+          lat,
+          lng,
+          speed_kmh: speed,
+          bearing: Number(p.bearing ?? p.heading ?? 0),
+          accuracy: Number(p.accuracy ?? 5),
+          recorded_at: p.recordedAt || p.recorded_at || new Date().toISOString(),
+        });
+      }
+      const { error: insertError } = await supabase.from("location_pings").insert(rows);
+      if (insertError) return errorResponse("Unable to record tracking pings", 500);
+      const latestPing = rows[rows.length - 1];
+      await supabase.from("drivers").update({
+        current_lat: latestPing.lat,
+        current_lng: latestPing.lng,
+        speed_kmh: latestPing.speed_kmh,
+        last_seen_at: new Date().toISOString(),
+      }).eq("user_id", user.sub);
       return jsonResponse({ success: true, count: pings.length });
     }
 
     // 14. GET LIVE TRACKING FOR SHIPMENT
     if (req.method === "GET" && path.match(/^\/shipments\/[^\/]+\/tracking$/)) {
       const shipmentId = path.split("/")[3];
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub) return errorResponse("Authentication required", 401);
+      if (user.role === "driver") {
+        const { data: shipment } = await supabase
+          .from("shipments")
+          .select("id")
+          .eq("id", shipmentId)
+          .eq("assigned_driver_id", user.sub)
+          .maybeSingle();
+        if (!shipment) return errorResponse("Shipment not found", 404);
+      } else if (!["super_admin", "dispatcher", "admin"].includes(String(user.role))) {
+        return errorResponse("Forbidden", 403);
+      }
       const { data: pings, error } = await supabase
         .from("location_pings")
         .select("*")
@@ -771,10 +1258,37 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ live: true, ping: pings[0] });
     }
 
-    // 15. PROOF OF DELIVERY (Authenticated + Server-Side OTP & State Verification)
+    // 15. REQUEST RECIPIENT VERIFICATION FOR POD
+    if (req.method === "POST" && path.match(/^\/shipments\/[^\/]+\/pod\/request-otp$/)) {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
+      const shipmentId = path.split("/")[2];
+      const { data: shipment, error } = await supabase
+        .from("shipments")
+        .select("id, status, assigned_driver_id, recipient_phone")
+        .eq("id", shipmentId)
+        .eq("assigned_driver_id", user.sub)
+        .single();
+      if (error || !shipment) return errorResponse("Assigned shipment not found", 404);
+      if (["delivered", "cancelled", "failed"].includes(shipment.status)) {
+        return errorResponse("Shipment is not active", 409);
+      }
+      const recipientPhone = normalizeE164(shipment.recipient_phone);
+      if (!recipientPhone) return errorResponse("No valid recipient phone is registered for this shipment", 409);
+      let result;
+      try {
+        result = await twilioVerify("Verifications", { To: recipientPhone, Channel: "sms" });
+      } catch {
+        return errorResponse("OTP provider is unavailable", 502);
+      }
+      if (result.error) return result.error;
+      return jsonResponse({ status: "accepted", message: "Delivery verification code sent to the registered recipient" }, 202);
+    }
+
+    // 16. PROOF OF DELIVERY
     if (req.method === "POST" && path === "/proof_of_delivery") {
       const user = await getUserFromAuthHeader(req);
-      if (!user) return errorResponse("Unauthorized", 401);
+      if (!user?.sub || user.role !== "driver") return errorResponse("Driver authentication required", 401);
 
       const body = await req.json();
       const { shipmentId, receiverName, otp, signatureUrl, lat, lng } = body;
@@ -784,25 +1298,33 @@ Deno.serve(async (req: Request) => {
 
       const { data: shipment, error: shipErr } = await supabase
         .from("shipments")
-        .select("id, status, driver_id, delivery_otp")
+        .select("id, status, assigned_driver_id, recipient_phone")
         .eq("id", shipmentId)
+        .eq("assigned_driver_id", user.sub)
         .single();
 
-      if (shipErr || !shipment) return errorResponse("Shipment not found", 404);
-      if (shipment.status === "delivered" || shipment.status === "cancelled") {
+      if (shipErr || !shipment) return errorResponse("Assigned shipment not found", 404);
+      if (["delivered", "cancelled", "failed"].includes(shipment.status)) {
         return errorResponse("Shipment is already " + shipment.status, 409);
       }
-      if (user.role === "driver" && shipment.driver_id !== user.id) {
-        return errorResponse("Forbidden: shipment is not assigned to this driver", 403);
+      const recipientPhone = normalizeE164(shipment.recipient_phone);
+      if (!recipientPhone) return errorResponse("No valid recipient phone is registered for this shipment", 409);
+      let verification;
+      try {
+        verification = await twilioVerify("VerificationCheck", {
+          To: recipientPhone,
+          Code: String(otp).trim(),
+        });
+      } catch {
+        return errorResponse("OTP provider is unavailable", 502);
       }
-      if (shipment.delivery_otp && String(otp).trim() !== String(shipment.delivery_otp).trim()) {
-        return errorResponse("Invalid delivery OTP", 400);
-      }
+      if (verification.error) return verification.error;
+      if (!verification.approved) return errorResponse("Invalid or expired delivery OTP", 400);
 
       const { data, error } = await supabase.from("proof_of_delivery").insert({
         shipment_id: shipmentId,
         receiver_name: receiverName,
-        receiver_otp: String(otp).trim(),
+        receiver_otp: null,
         signature_url: signatureUrl,
         lat: lat ? Number(lat) : null,
         lng: lng ? Number(lng) : null,
@@ -811,24 +1333,63 @@ Deno.serve(async (req: Request) => {
 
       if (error) return errorResponse(error.message, 500);
 
-      await supabase.from("shipments").update({
+      const { error: updateError } = await supabase.from("shipments").update({
         status: "delivered",
         current_milestone: "delivered",
         updated_at: new Date().toISOString(),
-      }).eq("id", shipmentId);
+      }).eq("id", shipmentId).eq("assigned_driver_id", user.sub);
+      if (updateError) return errorResponse("POD was recorded but shipment status could not be updated", 500);
+
+      // Instant Push Notification to Admins for Completed Delivery
+      const { data: admins } = await supabase.from("users").select("id").in("role", ["dispatcher", "super_admin", "admin"]);
+      if (admins && admins.length > 0) {
+        const adminIds = admins.map((adm: any) => adm.id);
+        const notifs = adminIds.map((aId: string) => ({
+          user_id: aId,
+          shipment_id: shipmentId,
+          title: "Delivery Completed! ✅",
+          message: `Trip ${shipmentId} was successfully delivered by ${receiverName || "consignee"}.`,
+          type: "delivery_completed",
+        }));
+        await supabase.from("notifications").insert(notifs);
+
+        await sendFcmToUsers(
+          adminIds,
+          "Delivery Completed! ✅",
+          `Trip ${shipmentId} delivered. Recipient: ${receiverName || "Verified OTP"}.`,
+          { event_id: `pod_${shipmentId}_${Date.now()}`, event_type: "delivery_completed", entity_id: shipmentId }
+        );
+      }
 
       return jsonResponse({ success: true, pod: data });
     }
 
-    // 16. APP VERSION CHECK
+    // 17. APP VERSION CHECK
     if (req.method === "GET" && (path === "/app/version" || path === "/releases/latest")) {
+      const flavor = url.searchParams.get("flavor") || "direct";
+      const currentVersionCode = Number(url.searchParams.get("versionCode") || 0);
+      if (!["direct", "play"].includes(flavor) || !Number.isInteger(currentVersionCode) || currentVersionCode < 0) {
+        return errorResponse("Invalid release query", 400);
+      }
+
+      const { data: release, error } = await supabase
+        .from("app_releases")
+        .select("flavor, version_code, version_name, min_supported_version_code, apk_url, sha256_checksum, file_size_bytes, release_notes_en, release_notes_ml, rollout_percentage")
+        .eq("flavor", flavor)
+        .eq("is_halted", false)
+        .gt("rollout_percentage", 0)
+        .order("version_code", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return errorResponse("Unable to load release metadata", 500);
+      if (!release) return errorResponse("No active release is available", 404);
       return jsonResponse({
-        flavor: "direct",
-        versionCode: 1,
-        versionName: "1.0.0",
-        minSupportedVersionCode: 1,
-        hasUpdate: false,
-        isForced: false,
+        ...release,
+        versionCode: release.version_code,
+        versionName: release.version_name,
+        minSupportedVersionCode: release.min_supported_version_code,
+        hasUpdate: release.version_code > currentVersionCode,
+        isForced: currentVersionCode > 0 && currentVersionCode < release.min_supported_version_code,
       });
     }
 

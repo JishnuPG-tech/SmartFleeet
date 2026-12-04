@@ -5,7 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import init_db
-from app.db.seed import seed_data
 from app.api.v1.router import api_v1_router
 from app.api.v1.websocket import router as ws_router
 from app.api.v1.dashboard import router as dashboard_router
@@ -13,10 +12,6 @@ from app.api.v1.dashboard import router as dashboard_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    try:
-        await seed_data()
-    except Exception as e:
-        print(f'Seed note: {e}')
     yield
 
 app = FastAPI(
@@ -28,15 +23,15 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
-    allow_credentials=True,
+    allow_origins=settings.cors_origins,
+    allow_credentials=False,
     allow_methods=['*'],
     allow_headers=['*'],
 )
 
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-os.makedirs(os.path.join(settings.UPLOAD_DIR, 'pod'), exist_ok=True)
-app.mount('/uploads', StaticFiles(directory=settings.UPLOAD_DIR), name='uploads')
+apk_upload_dir = os.path.join(settings.UPLOAD_DIR, "apks")
+os.makedirs(apk_upload_dir, exist_ok=True)
+app.mount('/uploads/apks', StaticFiles(directory=apk_upload_dir), name='apks')
 
 app.include_router(dashboard_router)
 app.include_router(api_v1_router)

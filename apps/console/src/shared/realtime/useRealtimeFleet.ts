@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react';
+import { fleetStore } from '../api/client';
 
 export function useRealtimeFleet() {
-  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'connecting' | 'offline'>('connected');
+  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'connecting' | 'offline'>('connecting');
 
   useEffect(() => {
-    // Check if Supabase Realtime credentials exist in environment
-    const env = (import.meta as unknown as { env?: Record<string, string> }).env || {};
-    const supabaseUrl = env.VITE_SUPABASE_URL;
-    const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+    let active = true;
+    const refresh = async () => {
+      setConnectionStatus('connecting');
+      try {
+        await fleetStore.syncAllFromBackendAndDatabase();
+        if (active) setConnectionStatus('connected');
+      } catch {
+        if (active) setConnectionStatus('offline');
+      }
+    };
+    void refresh();
+    const intervalId = window.setInterval(() => void refresh(), 30_000);
 
-    if (!supabaseUrl || !supabaseKey) {
-      // Standalone / offline simulation mode: Active heartbeat ping
-      setConnectionStatus('connected');
-      return;
-    }
-
-    // In connected environment, subscribe to postgres_changes
-    setConnectionStatus('connected');
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   return { connectionStatus };

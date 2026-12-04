@@ -41,7 +41,7 @@ const memoryStore = {
       name: "Jishnu PG (Admin)",
       phone: "9847012345",
       email: "jishnupg2005@gmail.com",
-      pin_hash: "Jishnu2005",
+      pin_hash: null,
       status: "active",
       company: "SmartFleet Global",
       plate: null,
@@ -54,7 +54,7 @@ const memoryStore = {
       name: "Jishnu",
       phone: "9876543210",
       email: "jishnu.driver@smartfleet.io",
-      pin_hash: "Jishnu2005",
+      pin_hash: null,
       status: "active",
       plate: "KL-07-CD-5678",
       license: "DL-KL07-202400999",
@@ -172,6 +172,7 @@ function formatShipment(s) {
     assigned_driver_name: s.assigned_driver_name || s.assignedDriverName || null,
     assignedDriverPhone: s.assigned_driver_phone || s.assignedDriverPhone || null,
     assigned_driver_phone: s.assigned_driver_phone || s.assignedDriverPhone || null,
+    recipientPhone: s.recipient_phone || s.recipientPhone || null,
     assignedVehicleReg: s.assigned_vehicle_reg || s.assignedVehicleReg || null,
     assigned_vehicle_reg: s.assigned_vehicle_reg || s.assignedVehicleReg || null,
     driver: (s.assigned_driver_id || s.assignedDriverId)
@@ -555,7 +556,7 @@ const store = {
 
   // 4. Proof of Delivery (POD)
   async submitPod(shipmentId, podData) {
-    const { otp, photo, photos, signature, receiverName, lat, lng } = podData;
+    const { photo, photos, signature, receiverName, lat, lng } = podData;
     const photoUrls = [];
     if (photo) photoUrls.push(photo);
     if (Array.isArray(photos)) photoUrls.push(...photos);
@@ -565,7 +566,7 @@ const store = {
       id: `pod-${Date.now()}`,
       shipment_id: shipmentId,
       receiver_name: receiverName || "Consignee Manager",
-      receiver_otp: otp || null,
+      receiver_otp: null,
       photo_urls: photoUrls,
       signature_url: signature || null,
       lat: lat ? Number(lat) : null,

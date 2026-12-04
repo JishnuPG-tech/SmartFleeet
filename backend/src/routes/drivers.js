@@ -1,5 +1,8 @@
 const store = require("../store");
 
+const adminRoles = ["admin", "dispatcher", "super_admin"];
+const isAdmin = (user) => adminRoles.includes(user.role);
+
 function driverRoutes(router) {
   /**
    * GET /api/drivers
@@ -8,6 +11,7 @@ function driverRoutes(router) {
    */
   router.get("/drivers", async (req, res) => {
     try {
+      if (!isAdmin(req.user)) return res.status(403).json({ error: "Forbidden" });
       const { status, availability } = req.query || {};
       const drivers = await store.listDrivers({ status, availability });
 
@@ -33,6 +37,9 @@ function driverRoutes(router) {
 
       if (!driver) {
         return res.status(404).json({ error: "Not Found", message: `Driver ${id} not found` });
+      }
+      if (!isAdmin(req.user) && (req.user.role !== "driver" || driver.user_id !== req.user.id)) {
+        return res.status(404).json({ error: "Not Found", message: "Driver not found" });
       }
 
       return res.status(200).json({ success: true, driver });

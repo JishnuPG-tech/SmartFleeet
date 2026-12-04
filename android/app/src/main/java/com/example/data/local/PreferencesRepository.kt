@@ -1,6 +1,9 @@
 package com.example.data.local
 
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.content.Context
+import android.util.Base64
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -9,6 +12,11 @@ import com.example.i18n.AppLanguage
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 private val Context.dataStore by preferencesDataStore(name = "smartfleet_prefs")
 
@@ -22,6 +30,11 @@ data class AppPreferences(
 )
 
 class PreferencesRepository(private val context: Context) {
+    private companion object {
+        const val SESSION_KEY_ALIAS = "smartfleet.session.aes"
+        const val SESSION_VERSION = "v1:"
+    }
+
     private object Keys {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -75,12 +88,63 @@ class PreferencesRepository(private val context: Context) {
 
     fun setAuthToken(token: String?) {
         val editor = context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE).edit()
-        if (token.isNullOrBlank()) editor.remove("jwt_token") else editor.putString("jwt_token", token)
+        if (token.isNullOrBlank()) {
+            editor.remove("jwt_token")
+        } else {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, sessionKey())
+            val encrypted = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            editor.putString(
+                "jwt_token",
+                SESSION_VERSION + Base64.encodeToString(encrypted, Base64.NO_WRAP),
+            )
+        }
         editor.apply()
     }
 
-    fun getAuthToken(): String? =
-        context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE).getString("jwt_token", null)
+    fun getAuthToken(): String? {
+        val preferences = context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE)
+        val stored = preferences.getString("jwt_token", null) ?: return null
+        if (!stored.startsWith(SESSION_VERSION)) {
+            preferences.edit().remove("jwt_token").apply()
+            return null
+        }
+
+        return try {
+            val encrypted = Base64.decode(stored.removePrefix(SESSION_VERSION), Base64.NO_WRAP)
+            require(encrypted.size > 12) { "Encrypted session token is incomplete" }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                sessionKey(),
+                GCMParameterSpec(128, encrypted.copyOfRange(0, 12)),
+            )
+            String(cipher.doFinal(encrypted.copyOfRange(12, encrypted.size)), Charsets.UTF_8)
+        } catch (e: Exception) {
+            throw IllegalStateException("Unable to decrypt the stored session token", e)
+        }
+    }
+
+    private fun sessionKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(SESSION_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            "AndroidKeyStore",
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                SESSION_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build(),
+        )
+        return generator.generateKey()
+    }
 
     suspend fun setLoggedInUserId(userId: String?) {
         context.dataStore.edit { prefs ->

@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.local.ShipmentEntity
-import com.example.data.repository.OtpVerificationResult
 import com.example.i18n.LocalAppStrings
 import com.example.ui.components.PodCameraCaptureBox
 import com.example.ui.components.SignatureCapturePad
@@ -69,8 +67,8 @@ import com.example.ui.theme.LocalVahanColors
 @Composable
 fun PodWizardScreen(
     shipment: ShipmentEntity,
-    onVerifyOtp: (shipmentId: String, otp: String, onResult: (OtpVerificationResult) -> Unit) -> Unit,
-    onSubmitPod: (shipmentId: String, otp: String, photoPath: String, signatureSvg: String, onDone: () -> Unit) -> Unit,
+    onRequestOtp: (shipmentId: String, onResult: (Boolean, String?) -> Unit) -> Unit,
+    onSubmitPod: (shipmentId: String, otp: String, photoPath: String, signatureSvg: String, onResult: (Boolean, String?) -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler { onBack() }
@@ -82,6 +80,9 @@ fun PodWizardScreen(
     var step by remember { mutableIntStateOf(1) }
     var otpInput by remember { mutableStateOf("") }
     var otpError by remember { mutableStateOf<String?>(null) }
+    var otpRequested by remember { mutableStateOf(false) }
+    var isRequestingOtp by remember { mutableStateOf(false) }
+    var submissionError by remember { mutableStateOf<String?>(null) }
     var capturedPhotoPath by remember { mutableStateOf<String?>(null) }
     var signatureSvg by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -213,25 +214,20 @@ fun PodWizardScreen(
                             }
                             Spacer(Modifier.height(14.dp))
 
-                            if (shipment.otpLocked) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = colors.destructiveSoft,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(Icons.Filled.Lock, contentDescription = null, tint = colors.destructive)
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = strings.otpLocked,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = colors.destructive,
-                                        )
-                                    }
-                                }
+                            if (!otpRequested) {
+                                VahanButton(
+                                    text = if (isRequestingOtp) strings.otpSending else strings.btnRequestOtp,
+                                    enabled = !isRequestingOtp,
+                                    tag = "pod_request_otp_button",
+                                    onClick = {
+                                        isRequestingOtp = true
+                                        onRequestOtp(shipment.id) { sent, message ->
+                                            isRequestingOtp = false
+                                            otpRequested = sent
+                                            otpError = if (sent) null else message ?: strings.otpError
+                                        }
+                                    },
+                                )
                             } else {
                                 OutlinedTextField(
                                     value = otpInput,
@@ -257,20 +253,12 @@ fun PodWizardScreen(
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 VahanButton(
-                                    text = strings.btnVerifyOtp,
+                                    text = strings.btnContinueOtp,
                                     enabled = otpInput.length == 6,
-                                    tag = "pod_verify_otp_button",
+                                    tag = "pod_continue_otp_button",
                                     onClick = {
-                                        onVerifyOtp(shipment.id, otpInput) { result ->
-                                            if (result.verified) {
-                                                otpError = null
-                                                step = 2
-                                            } else if (result.locked) {
-                                                otpError = strings.otpLocked
-                                            } else {
-                                                otpError = "${strings.otpError} (${result.remainingAttempts} tries left)"
-                                            }
-                                        }
+                                        otpError = null
+                                        step = 2
                                     },
                                 )
                             }
@@ -346,17 +334,26 @@ fun PodWizardScreen(
                                 tag = "pod_submit_proof_button",
                                 onClick = {
                                     isSubmitting = true
+                                    submissionError = null
                                     onSubmitPod(
                                         shipment.id,
                                         otpInput,
                                         capturedPhotoPath.orEmpty(),
                                         signatureSvg,
-                                    ) {
+                                    ) { success, message ->
                                         isSubmitting = false
-                                        onBack()
+                                        if (success) onBack() else submissionError = message ?: strings.otpError
                                     }
                                 },
                             )
+                            if (submissionError != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = submissionError!!,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.destructive,
+                                )
+                            }
                         }
                     }
                 }

@@ -34,6 +34,7 @@ class TripCreate(BaseModel):
     weight_tons: float = Field(..., gt=0, description="Cargo weight in metric tonnes")
     truck_plate: str = Field(..., description="Assigned truck license plate")
     driver_id: str = Field(..., description="Assigned driver user ID")
+    recipient_phone: Optional[str] = Field(default=None, description="Recipient phone in E.164 format for delivery verification")
     total_distance_km: Optional[float] = 180.0
     allowance_amount: int = Field(default=1500, description="Driver daily Bata allowance in INR")
     scheduled_start: Optional[datetime] = None

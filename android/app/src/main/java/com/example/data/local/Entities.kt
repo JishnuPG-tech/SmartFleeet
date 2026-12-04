@@ -2,7 +2,11 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import android.util.Base64
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -99,14 +103,47 @@ object KeralaHubs {
 }
 
 object PinHasher {
-    private const val SALT = "vahan_kerala_fleet_v2"
+    private const val ITERATIONS = 210_000
+    private const val KEY_LENGTH_BITS = 256
 
     fun hash(phoneDigits: String, pin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val input = "$SALT:${phoneDigits.filter(Char::isDigit)}:$pin"
-        return digest.digest(input.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+        val derived = derive(phoneDigits, pin, salt)
+        return "pbkdf2_sha256:${encode(salt)}:${encode(derived)}"
     }
+
+    fun verify(phoneDigits: String, pin: String, encoded: String): Boolean {
+        val parts = encoded.split(":")
+        if (parts.size != 3 || parts[0] != "pbkdf2_sha256") return false
+        return try {
+            val salt = Base64.decode(parts[1], Base64.NO_WRAP)
+            val expected = Base64.decode(parts[2], Base64.NO_WRAP)
+            salt.size == 16 &&
+                expected.size == KEY_LENGTH_BITS / 8 &&
+                MessageDigest.isEqual(expected, derive(phoneDigits, pin, salt))
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    private fun derive(phoneDigits: String, pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(
+            "${phoneDigits.filter(Char::isDigit)}:$pin".toCharArray(),
+            salt,
+            ITERATIONS,
+            KEY_LENGTH_BITS,
+        )
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec)
+                .encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun encode(value: ByteArray): String =
+        Base64.encodeToString(value, Base64.NO_WRAP)
 }
 
 @Entity(tableName = "users")

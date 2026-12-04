@@ -1,40 +1,35 @@
-import { createClient } from '@supabase/supabase-js';
-
 const env = (import.meta as any).env || {};
-const SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL || 'https://mmxpbgslpxjojylkppbq.supabase.co';
-const SUPABASE_KEY = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+const SUPABASE_URL = env.VITE_SUPABASE_URL || env.SUPABASE_URL || '';
+export const API_BASE = env.VITE_API_URL || (SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/api` : '');
 
-if (!SUPABASE_KEY) {
-  console.warn('SUPABASE_ANON_KEY is not set; running with Edge API + local fallback.');
-}
-
-export const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.placeholder'
-);
-
-export const API_BASE =
-  (import.meta as any).env?.VITE_API_URL ||
-  'https://mmxpbgslpxjojylkppbq.supabase.co/functions/v1/api';
+let authToken: string | null = null;
 
 export function getAuthToken(): string | null {
-  return typeof localStorage !== 'undefined' ? localStorage.getItem('tc_token') : null;
+  return authToken;
 }
 
 export function setAuthToken(token: string) {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('tc_token', token);
-  }
+  authToken = token;
 }
 
 export function clearAuthToken() {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem('tc_token');
-  }
+  authToken = null;
 }
 
 async function requestApi(path: string, options: RequestInit = {}) {
   const token = getAuthToken();
+  const isPublicRequest = [
+    '/auth/login',
+    '/auth/admin/login',
+    '/auth/driver/login',
+    '/auth/driver/register',
+    '/auth/check-availability',
+    '/app/version',
+    '/releases/latest',
+  ].some((publicPath) => path === publicPath || path.startsWith(`${publicPath}?`));
+  if (!API_BASE) throw new Error('Fleet API URL is not configured.');
+  if (!isPublicRequest && !token) throw new Error('Sign in before accessing fleet data.');
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -46,187 +41,83 @@ async function requestApi(path: string, options: RequestInit = {}) {
   const url = `${API_BASE}${path.startsWith('/') ? path : '/' + path}`;
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(errorBody.message || `Request failed with status ${res.status}`);
+    const body = await res.text();
+    let message = res.statusText || `Request failed with status ${res.status}`;
+    if (body) {
+      try {
+        const parsed = JSON.parse(body);
+        message = parsed.message || parsed.error || message;
+      } catch {
+        message = body;
+      }
+    }
+    if (res.status === 401) clearAuthToken();
+    throw new Error(String(message));
   }
-  return res.json();
+  if (res.status === 204) return null;
+  const body = await res.text();
+  return body ? JSON.parse(body) : null;
 }
 
 // 1. Admin Authentication API
 export async function loginAdminApi(email: string, pass: string) {
-  try {
-    const data = await requestApi('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password: pass }),
-    });
-    if (data.accessToken) {
-      setAuthToken(data.accessToken);
-    }
-    return data;
-  } catch (err) {
-    console.warn('API login failed, checking fallback direct login:', err);
-    throw err;
+  const data = await requestApi('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password: pass }),
+  });
+  if (!data?.accessToken || !data?.user) {
+    throw new Error('Fleet API returned an incomplete authentication response.');
   }
+  setAuthToken(data.accessToken);
+  return data;
 }
 
 // 2. Live Shipments API
 export async function fetchLiveShipments() {
-  try {
-    const data = await requestApi('/shipments');
-    return data;
-  } catch {
-    // Direct Supabase fallback
-    const { data } = await supabase
-      .from('shipments')
-      .select(`
-        *,
-        driver:driver_id (id, name, phone),
-        vehicle:vehicle_id (id, reg_no, type, capacity_kg)
-      `)
-      .order('created_at', { ascending: false });
-    return data || [];
-  }
+  return requestApi('/shipments');
 }
 
 export async function createShipmentApi(payload: any) {
-  try {
-    return await requestApi('/shipments', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    const code = `TC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-    const { data, error } = await supabase
-      .from('shipments')
-      .insert({
-        code,
-        status: payload.status?.toLowerCase() || 'created',
-        pickup_address: payload.pickupAddress || `${payload.from} Industrial Estate`,
-        drop_address: payload.dropAddress || `${payload.to} Market Yard`,
-        goods_description: payload.goodsDescription || payload.goods,
-        weight_kg: Math.round((payload.weightKg || payload.wt || 5) * 1000),
-        scheduled_at: payload.scheduledAt || payload.sched || new Date().toISOString(),
-        driver_id: payload.driverId || payload.driver || null,
-        vehicle_id: payload.vehicleId || payload.vehicle || null,
-        pickup_contact_name: 'Dispatch Manager',
-        pickup_contact_phone: '+919999999999',
-        drop_contact_name: payload.consignee || 'Consignee',
-        drop_contact_phone: payload.cphone || '+919847000000',
-      })
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  }
+  return requestApi('/shipments', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
-export async function assignShipmentApi(shipmentId: string, driverId: string, vehicleId: string) {
-  try {
-    return await requestApi(`/shipments/${shipmentId}/assign`, {
-      method: 'POST',
-      body: JSON.stringify({ driverId, vehicleId }),
-    });
-  } catch {
-    const { data, error } = await supabase
-      .from('shipments')
-      .update({
-        driver_id: driverId,
-        vehicle_id: vehicleId,
-        status: 'assigned',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', shipmentId)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  }
+export async function assignShipmentApi(shipmentId: string, driverId: string, vehiclePlate: string) {
+  return requestApi(`/shipments/${encodeURIComponent(shipmentId)}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ driverId, vehiclePlate }),
+  });
 }
 
 // 3. Live Drivers & Vehicles API
 export async function fetchLiveDrivers() {
-  try {
-    return await requestApi('/admin/drivers');
-  } catch {
-    const { data } = await supabase.from('drivers').select(`
-      user_id, licence_no, licence_type, licence_expiry, availability, approval_status,
-      users:user_id (id, name, phone, status, language, theme)
-    `);
-    return data || [];
-  }
+  return requestApi('/admin/drivers');
 }
 
 export async function fetchLiveVehicles() {
-  try {
-    return await requestApi('/vehicles');
-  } catch {
-    const { data } = await supabase.from('vehicles').select('*');
-    return data || [];
-  }
+  return requestApi('/vehicles');
 }
 
 export async function fetchPendingApprovalsApi() {
-  try {
-    return await requestApi('/admin/drivers/pending');
-  } catch {
-    const { data } = await supabase
-      .from('drivers')
-      .select(`
-        user_id, licence_no, licence_type, licence_expiry, emergency_contact_name,
-        emergency_contact_phone, vehicle_ownership, created_at,
-        users:user_id (id, name, phone)
-      `)
-      .eq('approval_status', 'pending');
-    return data || [];
-  }
+  return requestApi('/admin/drivers/pending');
 }
 
 export async function approveDriverApi(driverId: string) {
-  try {
-    return await requestApi(`/admin/drivers/${driverId}/approve`, { method: 'POST' });
-  } catch {
-    const { data, error } = await supabase
-      .from('drivers')
-      .update({ approval_status: 'approved', availability: 'available' })
-      .eq('user_id', driverId);
-    if (error) throw error;
-    return data;
-  }
+  return requestApi(`/admin/drivers/${encodeURIComponent(driverId)}/approve`, { method: 'POST' });
 }
 
 export async function rejectDriverApi(driverId: string, reason: string) {
-  try {
-    return await requestApi(`/admin/drivers/${driverId}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    });
-  } catch {
-    const { data, error } = await supabase
-      .from('drivers')
-      .update({ approval_status: 'rejected', rejection_reason: reason })
-      .eq('user_id', driverId);
-    if (error) throw error;
-    return data;
-  }
+  return requestApi(`/admin/drivers/${encodeURIComponent(driverId)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
 }
 
 // 4. Live Releases & APK Updates
 export async function fetchLiveReleases() {
-  try {
-    const { data, error } = await supabase
-      .from('app_releases')
-      .select('*')
-      .order('version_code', { ascending: false });
-
-    if (error) {
-      console.warn('Could not load releases from Supabase:', error.message);
-      return [];
-    }
-    return data || [];
-  } catch (err) {
-    console.warn('Supabase fetch failed:', err);
-    return [];
-  }
+  return requestApi('/admin/releases');
 }
 
 export async function publishApkRelease(releasePayload: {
@@ -241,42 +132,8 @@ export async function publishApkRelease(releasePayload: {
   release_notes_ml: string;
   rollout_percentage: number;
 }) {
-  try {
-    const { data, error } = await supabase
-      .from('app_releases')
-      .upsert(releasePayload, { onConflict: 'flavor,version_code' })
-      .select();
-
-    if (error) throw error;
-    return data;
-  } catch (err) {
-    console.warn('Supabase publish release error:', err);
-    throw err;
-  }
-}
-
-// 5. Supabase Realtime Listener Setup
-export function setupSupabaseRealtime(onTableChange: (table: string, payload: any) => void) {
-  const channel = supabase
-    .channel('public:fleet_realtime')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'shipments' }, (payload) => {
-      onTableChange('shipments', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'drivers' }, (payload) => {
-      onTableChange('drivers', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicles' }, (payload) => {
-      onTableChange('vehicles', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'app_releases' }, (payload) => {
-      onTableChange('app_releases', payload);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'location_pings' }, (payload) => {
-      onTableChange('location_pings', payload);
-    })
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
+  return requestApi('/admin/releases', {
+    method: 'POST',
+    body: JSON.stringify(releasePayload),
+  });
 }

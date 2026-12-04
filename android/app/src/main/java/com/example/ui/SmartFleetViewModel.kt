@@ -15,7 +15,6 @@ import com.example.data.local.ShipmentEventEntity
 import com.example.data.local.SmartFleetDatabase
 import com.example.data.local.UserEntity
 import com.example.data.remote.SyncBackendMode
-import com.example.data.repository.OtpVerificationResult
 import com.example.data.repository.SmartFleetRepository
 import com.example.hardware.GpsReading
 import com.example.hardware.LocationTracker
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 data class SmartFleetUiState(
     val isInitialized: Boolean = false,
@@ -51,8 +51,8 @@ data class SmartFleetUiState(
 
 class SmartFleetViewModel(application: Application) : AndroidViewModel(application) {
     private val db = SmartFleetDatabase.getInstance(application)
-    private val repository = SmartFleetRepository(db.dao())
     private val prefsRepository = PreferencesRepository(application)
+    private val repository = SmartFleetRepository(db.dao(), prefsRepository::getAuthToken)
     private val locationTracker = LocationTracker(application)
 
     private val _isInitialized = MutableStateFlow(false)
@@ -126,7 +126,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
                 delay(5000L)
                 val user = uiState.value.currentUser ?: continue
                 runCatching {
-                    repository.pullRemoteUsers()
+                    repository.pullRemoteUsers(user.role)
                     repository.pullRemoteShipments()
                     val notifs = repository.pollRemoteNotifications(user.id, user.role)
                     for (n in notifs) {
@@ -147,6 +147,14 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
 
     fun emitMessage(text: String) {
         _messages.tryEmit(text)
+    }
+
+    private suspend fun runShipmentAction(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (error: IOException) {
+            emitMessage("Shipment update failed. Please check your connection and try again.")
+        }
     }
 
     fun completeOnboarding() = viewModelScope.launch {
@@ -186,12 +194,12 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
                         if (!fcmToken.isNullOrBlank()) {
                             viewModelScope.launch {
                                 val installId = android.os.Build.MODEL + "_" + android.os.Build.ID
-                                repository.registerFcmToken(token, installId, fcmToken)
+                                repository.registerFcmToken(installId, fcmToken)
                             }
                         }
                     }
             }
-            repository.pullRemoteUsers(prefsRepository.getAuthToken())
+            repository.pullRemoteUsers(user.role)
         }
         onResult(user)
     }
@@ -214,6 +222,15 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         try {
             val created = repository.registerDriver(name, phone, vehiclePlate, licenseNumber, password)
             prefsRepository.setLoggedInUserId(created.id)
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { fcmToken ->
+                    if (!fcmToken.isNullOrBlank()) {
+                        viewModelScope.launch {
+                            val installId = android.os.Build.MODEL + "_" + android.os.Build.ID
+                            repository.registerFcmToken(installId, fcmToken, userId = created.id)
+                        }
+                    }
+                }
             onRegistered(created)
         } catch (e: Exception) {
             onError(e.message ?: "Registration failed. Please check your details.")
@@ -227,72 +244,82 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun syncRemoteDrivers() = viewModelScope.launch {
-        repository.pullRemoteUsers(prefsRepository.getAuthToken())
+        repository.pullRemoteUsers(uiState.value.currentUser?.role)
     }
 
     fun checkApprovalStatus(onStatus: (String) -> Unit) = viewModelScope.launch {
         val id = uiState.value.preferences.loggedInUserId ?: return@launch
-        repository.pullRemoteUsers(prefsRepository.getAuthToken())
+        repository.pullRemoteUsers(uiState.value.currentUser?.role)
         val fresh = repository.getUserById(id)
         onStatus(fresh?.status ?: "pending")
     }
 
     // Driver trip actions
     fun acceptShipment(shipmentId: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "accepted",
-            eventText = "Driver accepted job assignment",
-            progress = 0.05f,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Trip Accepted · Load confirmed for pickup", shipmentId)
-        emitMessage("Trip accepted!")
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "accepted",
+                eventText = "Driver accepted job assignment",
+                progress = 0.05f,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Trip Accepted · Load confirmed for pickup", shipmentId)
+            emitMessage("Trip accepted!")
+        }
     }
 
     fun declineShipment(shipmentId: String, reason: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "declined",
-            eventText = "Driver declined: $reason",
-            progress = 0f,
-            declineReason = reason,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        emitMessage("Job declined and reported to dispatch.")
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "declined",
+                eventText = "Driver declined: $reason",
+                progress = 0f,
+                declineReason = reason,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            emitMessage("Job declined and reported to dispatch.")
+        }
     }
 
     fun markLoading(shipmentId: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "loading",
-            eventText = "Goods loading in progress at origin hub",
-            progress = 0.10f,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "loading",
+                eventText = "Goods loading in progress at origin hub",
+                progress = 0.10f,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+        }
     }
 
     fun startTrip(shipmentId: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "transit",
-            eventText = "Trip started on highway. Live GPS sharing active.",
-            progress = 0.18f,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Departed on highway · In Transit", shipmentId)
-        emitMessage("Trip started. Live GPS telemetry enabled.")
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "transit",
+                eventText = "Trip started on highway. Live GPS sharing active.",
+                progress = 0.18f,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Departed on highway · In Transit", shipmentId)
+            emitMessage("Trip started. Live GPS telemetry enabled.")
+        }
     }
 
     fun markArriving(shipmentId: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "arriving",
-            eventText = "Arriving at delivery hub (< 2 km remaining)",
-            progress = 0.94f,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Arrived at destination hub", shipmentId)
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "arriving",
+                eventText = "Arriving at delivery hub (< 2 km remaining)",
+                progress = 0.94f,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Arrived at destination hub", shipmentId)
+        }
     }
 
     fun startGpsTracking(activeShipmentId: String) {
@@ -330,10 +357,14 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         _isTrackingGps.value = false
     }
 
-    fun verifyOtp(shipmentId: String, otp: String, onResult: (OtpVerificationResult) -> Unit) =
+    fun requestPodOtp(shipmentId: String, onResult: (Boolean, String?) -> Unit) =
         viewModelScope.launch {
-            val res = repository.verifyDeliveryOtp(shipmentId, otp)
-            onResult(res)
+            try {
+                repository.requestDeliveryOtp(shipmentId)
+                onResult(true, null)
+            } catch (e: Exception) {
+                onResult(false, e.message ?: "Could not send recipient verification code.")
+            }
         }
 
     fun submitPod(
@@ -341,18 +372,27 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         otpCode: String,
         photoPath: String,
         signatureSvg: String,
-        onComplete: () -> Unit,
+        onResult: (Boolean, String?) -> Unit,
     ) = viewModelScope.launch {
-        stopGpsTracking()
-        repository.submitProofOfDelivery(
-            shipmentId = shipmentId,
-            otpCode = otpCode,
-            photoPath = photoPath,
-            signatureSvg = signatureSvg,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        SmartFleetNotificationManager.notifyDriverAction(getApplication(), uiState.value.currentUser?.name ?: "Driver", "Delivered successfully with verified POD", shipmentId)
-        onComplete()
+        try {
+            repository.submitProofOfDelivery(
+                shipmentId = shipmentId,
+                otpCode = otpCode,
+                photoPath = photoPath,
+                signatureSvg = signatureSvg,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            stopGpsTracking()
+            SmartFleetNotificationManager.notifyDriverAction(
+                getApplication(),
+                uiState.value.currentUser?.name ?: "Driver",
+                "Delivery confirmed by dispatch API",
+                shipmentId,
+            )
+            onResult(true, null)
+        } catch (e: Exception) {
+            onResult(false, e.message ?: "Delivery was not confirmed. Please retry.")
+        }
     }
 
     fun triggerSos(activeShipment: ShipmentEntity?) = viewModelScope.launch {
@@ -406,31 +446,34 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun cancelShipment(shipmentId: String, reason: String) = viewModelScope.launch {
-        repository.transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "cancelled",
-            eventText = "Cancelled by Fleet Admin: $reason",
-            progress = 0f,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        emitMessage("Shipment cancelled.")
+        runShipmentAction {
+            repository.transitionShipmentStatus(
+                shipmentId = shipmentId,
+                newStatus = "cancelled",
+                eventText = "Cancelled by Fleet Admin: $reason",
+                progress = 0f,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            emitMessage("Shipment cancelled.")
+        }
     }
 
     fun reassignShipment(shipmentId: String, newDriverId: String) = viewModelScope.launch {
-        repository.reassignShipment(shipmentId, newDriverId)
-        val shipment = repository.getShipmentById(shipmentId)
-        val driver = repository.getUserById(newDriverId)
+        runShipmentAction {
+            repository.reassignShipment(shipmentId, newDriverId)
+            val shipment = repository.getShipmentById(shipmentId)
+            val driver = repository.getUserById(newDriverId)
 
-        // Post status bar push notification immediately
-        if (shipment != null) {
-            SmartFleetNotificationManager.notifyJobAssigned(
-                context = getApplication(),
-                shipmentCode = shipment.code,
-                originCity = shipment.originCity,
-                destCity = shipment.destCity,
-            )
+            if (shipment != null) {
+                SmartFleetNotificationManager.notifyJobAssigned(
+                    context = getApplication(),
+                    shipmentCode = shipment.code,
+                    originCity = shipment.originCity,
+                    destCity = shipment.destCity,
+                )
+            }
+            emitMessage("Shipment assigned to ${driver?.name ?: "driver"}.")
         }
-        emitMessage("Shipment assigned to ${driver?.name ?: "driver"}.")
     }
 
     fun approveDriver(driverId: String) = viewModelScope.launch {

@@ -5,15 +5,15 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
+import java.io.IOException
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Header
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -35,20 +35,31 @@ data class RemoteShipmentDto(
     @Json(name = "assigned_driver_phone") val assignedDriverPhone: String? = null,
     @Json(name = "assigned_vehicle_reg") val assignedVehicleReg: String? = null,
     @Json(name = "current_milestone") val currentMilestone: String = "created",
+    @Json(name = "recipient_phone") val recipientPhone: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
-data class RemoteShipmentStatusPatch(
+data class RemoteShipmentDraft(
+    val id: String,
+    val origin: String,
+    val destination: String,
+    @Json(name = "goods_type") val goodsType: String,
+    @Json(name = "weight_tons") val weightTons: Double,
+    @Json(name = "distance_km") val distanceKm: Double,
     val status: String,
-    @Json(name = "current_milestone") val currentMilestone: String,
+    @Json(name = "pickup_address") val pickupAddress: String,
+    @Json(name = "drop_address") val dropAddress: String,
+    @Json(name = "assigned_driver_id") val assignedDriverId: String?,
+    @Json(name = "assigned_vehicle_reg") val assignedVehicleReg: String?,
+    @Json(name = "recipient_phone") val recipientPhone: String?,
 )
 
 @JsonClass(generateAdapter = true)
 data class RemotePodPayload(
-    @Json(name = "shipment_id") val shipmentId: String,
-    @Json(name = "receiver_name") val receiverName: String,
-    @Json(name = "receiver_otp") val receiverOtp: String? = null,
-    @Json(name = "signature_url") val signatureUrl: String? = null,
+    val shipmentId: String,
+    val receiverName: String,
+    val otp: String,
+    val signatureUrl: String? = null,
     val lat: Double? = null,
     val lng: Double? = null,
 )
@@ -65,24 +76,10 @@ data class RemoteLocationPingPayload(
 
 @JsonClass(generateAdapter = true)
 data class RemoteNotificationPayload(
-    @Json(name = "shipment_id") val shipmentId: String,
+    val shipmentId: String?,
     val title: String,
     val message: String,
     val type: String = "dispatch",
-)
-
-/**
- * Direct Supabase PostgREST API client matching live database schema.
- */
-@JsonClass(generateAdapter = true)
-data class RemoteUserStatusPatch(
-    val status: String,
-)
-
-@JsonClass(generateAdapter = true)
-data class RemoteDriverStatusPatch(
-    val status: String,
-    val availability: String,
 )
 
 @JsonClass(generateAdapter = true)
@@ -97,90 +94,8 @@ data class RemoteNotificationDto(
     val read: Boolean = false,
 )
 
-interface SupabaseRestApi {
-    @GET("rest/v1/users?select=*")
-    suspend fun fetchUsers(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-    ): Response<List<RemoteUserDto>>
-
-    @GET("rest/v1/shipments?select=*")
-    suspend fun fetchShipments(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-    ): Response<List<RemoteShipmentDto>>
-
-    @POST("rest/v1/shipments")
-    suspend fun upsertShipment(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Header("Prefer") prefer: String = "resolution=merge-duplicates",
-        @Body shipment: RemoteShipmentDto,
-    ): Response<Unit>
-
-    @PATCH("rest/v1/shipments")
-    suspend fun patchShipmentStatus(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Query("id") idFilter: String,
-        @Body patch: RemoteShipmentStatusPatch,
-    ): Response<Unit>
-
-    @POST("rest/v1/proof_of_delivery")
-    suspend fun insertPod(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Header("Prefer") prefer: String = "resolution=merge-duplicates",
-        @Body payload: RemotePodPayload,
-    ): Response<Unit>
-
-    @POST("rest/v1/location_pings")
-    suspend fun insertLocationPing(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Body payload: RemoteLocationPingPayload,
-    ): Response<Unit>
-
-    @PATCH("rest/v1/users")
-    suspend fun patchUserStatus(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Query("phone") phoneFilter: String,
-        @Body patch: RemoteUserStatusPatch,
-    ): Response<Unit>
-
-    @PATCH("rest/v1/drivers")
-    suspend fun patchDriverStatus(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Query("phone") phoneFilter: String,
-        @Body patch: RemoteDriverStatusPatch,
-    ): Response<Unit>
-
-    @GET("rest/v1/notifications?read=eq.false&order=created_at.desc&limit=15")
-    suspend fun fetchUnreadNotifications(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-    ): Response<List<RemoteNotificationDto>>
-
-    @PATCH("rest/v1/notifications")
-    suspend fun markNotificationRead(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Query("id") idFilter: String,
-        @Body patch: Map<String, Boolean>,
-    ): Response<Unit>
-
-    @POST("rest/v1/notifications")
-    suspend fun insertNotification(
-        @Header("apikey") apiKey: String,
-        @Header("Authorization") bearer: String,
-        @Body payload: RemoteNotificationPayload,
-    ): Response<Unit>
-}
-
 enum class SyncBackendMode {
-    SUPABASE_DIRECT,
+    EDGE_API,
     OFFLINE_LOCAL,
 }
 
@@ -241,10 +156,34 @@ data class RemoteActionResponse(
 )
 
 @JsonClass(generateAdapter = true)
+data class RemoteMilestoneRequest(
+    val milestone: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteAssignmentRequest(
+    val driverId: String,
+    val vehiclePlate: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteCancelShipmentRequest(
+    val reason: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteSosPayload(
+    val shipmentId: String?,
+    val lat: Double?,
+    val lng: Double?,
+)
+
+@JsonClass(generateAdapter = true)
 data class RemoteDeviceTokenRequest(
     val installationId: String,
     val token: String,
     val platform: String = "android",
+    val userId: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -276,31 +215,78 @@ interface SmartFleetEdgeApi {
         @Body req: RemoteRegisterDriverRequest,
     ): Response<RemoteAuthResponse>
 
+    @GET("shipments")
+    suspend fun fetchShipments(): Response<List<RemoteShipmentDto>>
+
+    @POST("shipments")
+    suspend fun createShipment(
+        @Body shipment: RemoteShipmentDraft,
+    ): Response<RemoteActionResponse>
+
+    @POST("driver/trips/{id}/milestone")
+    suspend fun updateMilestone(
+        @Path("id") shipmentId: String,
+        @Body request: RemoteMilestoneRequest,
+    ): Response<RemoteActionResponse>
+
+    @POST("shipments/{id}/assign")
+    suspend fun assignShipment(
+        @Path("id") shipmentId: String,
+        @Body request: RemoteAssignmentRequest,
+    ): Response<RemoteActionResponse>
+
+    @POST("shipments/{id}/cancel")
+    suspend fun cancelShipment(
+        @Path("id") shipmentId: String,
+        @Body request: RemoteCancelShipmentRequest,
+    ): Response<RemoteActionResponse>
+
+    @POST("tracking/pings")
+    suspend fun insertLocationPing(
+        @Body payload: RemoteLocationPingPayload,
+    ): Response<RemoteActionResponse>
+
+    @POST("shipments/{id}/pod/request-otp")
+    suspend fun requestPodOtp(
+        @Path("id") shipmentId: String,
+    ): Response<RemoteActionResponse>
+
+    @POST("proof_of_delivery")
+    suspend fun submitPod(
+        @Body payload: RemotePodPayload,
+    ): Response<RemoteActionResponse>
+
+    @POST("driver/sos")
+    suspend fun sendSos(
+        @Body payload: RemoteSosPayload,
+    ): Response<RemoteActionResponse>
+
+    @GET("notifications?unread=true")
+    suspend fun fetchUnreadNotifications(): Response<List<RemoteNotificationDto>>
+
+    @POST("notifications/{id}/read")
+    suspend fun markNotificationRead(
+        @Path("id") notificationId: String,
+    ): Response<RemoteActionResponse>
+
     @POST("auth/device-token")
     suspend fun registerDeviceToken(
-        @Header("Authorization") bearer: String,
         @Body req: RemoteDeviceTokenRequest,
     ): Response<RemoteActionResponse>
 
     @GET("admin/drivers/pending")
-    suspend fun getPendingDrivers(
-        @Header("Authorization") bearer: String,
-    ): Response<List<RemoteDriverDto>>
+    suspend fun getPendingDrivers(): Response<List<RemoteDriverDto>>
 
     @GET("admin/drivers")
-    suspend fun getAllDrivers(
-        @Header("Authorization") bearer: String,
-    ): Response<List<RemoteDriverDto>>
+    suspend fun getAllDrivers(): Response<List<RemoteDriverDto>>
 
     @POST("admin/drivers/{id}/approve")
     suspend fun approveDriver(
-        @Header("Authorization") bearer: String,
         @Path("id") userId: String,
     ): Response<RemoteActionResponse>
 
     @POST("admin/drivers/{id}/reject")
     suspend fun rejectDriver(
-        @Header("Authorization") bearer: String,
         @Path("id") userId: String,
     ): Response<RemoteActionResponse>
 }
@@ -310,56 +296,72 @@ object RemoteClientFactory {
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val okHttp: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .addInterceptor(
-            HttpLoggingInterceptor().apply {
-                level = if (com.example.BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
-                redactHeader("Authorization")
-                redactHeader("apikey")
-            },
-        )
-        .build()
+    private fun okHttp(tokenProvider: () -> String?): OkHttpClient =
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(AuthTokenInterceptor(tokenProvider))
+            .addInterceptor(
+                HttpLoggingInterceptor().apply {
+                    level = if (com.example.BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+                    redactHeader("Authorization")
+                    redactHeader("apikey")
+                },
+            )
+            .build()
 
     fun detectBackendMode(): SyncBackendMode {
-        val supaUrl = BuildConfig.SUPABASE_URL.trim()
-        val supaKey = BuildConfig.SUPABASE_ANON_KEY.trim()
-        if (supaUrl.startsWith("https://") &&
-            !supaUrl.contains("your-project.supabase.co") &&
-            supaKey.isNotEmpty() &&
-            supaKey != "YOUR_SUPABASE_ANON_KEY"
-        ) {
-            return SyncBackendMode.SUPABASE_DIRECT
-        }
-        return SyncBackendMode.OFFLINE_LOCAL
+        return if (edgeBaseUrl() != null) SyncBackendMode.EDGE_API else SyncBackendMode.OFFLINE_LOCAL
     }
 
-    fun createEdgeApi(): SmartFleetEdgeApi? {
-        val supa = BuildConfig.SUPABASE_URL.trim()
-        val raw = BuildConfig.NEXTJS_API_URL.trim().ifBlank {
-            if (supa.startsWith("https://")) "$supa/functions/v1/api/" else ""
-        }
-        if (!raw.startsWith("https://")) return null
-        val baseUrl = if (raw.endsWith("/")) raw else "$raw/"
+    fun createEdgeApi(tokenProvider: () -> String? = { null }): SmartFleetEdgeApi? {
+        val baseUrl = edgeBaseUrl() ?: return null
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(okHttp)
+            .client(okHttp(tokenProvider))
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(SmartFleetEdgeApi::class.java)
     }
 
-    fun createSupabaseApi(): SupabaseRestApi? {
-        val raw = BuildConfig.SUPABASE_URL.trim()
+    private fun edgeBaseUrl(): String? {
+        val supa = BuildConfig.SUPABASE_URL.trim()
+        val raw = BuildConfig.NEXTJS_API_URL.trim().ifBlank {
+            if (supa.startsWith("https://") && !supa.contains("your-project.supabase.co")) {
+                "$supa/functions/v1/api/"
+            } else {
+                ""
+            }
+        }
         if (!raw.startsWith("https://") || raw.contains("your-project.supabase.co")) return null
-        val baseUrl = if (raw.endsWith("/")) raw else "${raw}/"
-        return Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(okHttp)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(SupabaseRestApi::class.java)
+        return if (raw.endsWith("/")) raw else "$raw/"
+    }
+}
+
+private class AuthTokenInterceptor(
+    private val tokenProvider: () -> String?,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+        val request = chain.request()
+        val path = request.url.encodedPath
+        val isPublic = path.endsWith("/auth/login") ||
+            path.endsWith("/auth/admin/login") ||
+            path.endsWith("/auth/driver/login") ||
+            path.endsWith("/auth/driver/login-pin") ||
+            path.endsWith("/auth/driver/register") ||
+            path.endsWith("/auth/check-availability") ||
+            path.endsWith("/app/version") ||
+            path.endsWith("/releases/latest") ||
+            path.endsWith("/health")
+        if (isPublic) return chain.proceed(request)
+
+        val token = tokenProvider()?.takeIf(String::isNotBlank)
+            ?: throw IOException("Authentication required for this request")
+        return chain.proceed(
+            request.newBuilder()
+                .header("Authorization", "Bearer $token")
+                .build(),
+        )
     }
 }

@@ -138,7 +138,7 @@ VALUES (
     'Fleet Control Dispatcher',
     '9999999999',
     'dispatcher@smartfleet.io',
-    '1234',
+    NULL,
     'active'
 ) ON CONFLICT (phone) DO NOTHING;
 
@@ -149,11 +149,15 @@ VALUES (
     'Rahul Nair',
     '9876543210',
     'rahul.driver@smartfleet.io',
-    '1234',
+    NULL,
     'active',
     'KL-07-CD-5678',
     'DL-KL07-202200192'
 ) ON CONFLICT (phone) DO NOTHING;
+UPDATE users
+SET pin_hash = NULL
+WHERE phone IN ('9999999999', '9876543210', '9876543211')
+  AND pin_hash IN ('1234', '5678');
 
 INSERT INTO drivers (user_id, name, phone, vehicle_plate, license_no, status, availability, current_lat, current_lng)
 VALUES (
@@ -175,7 +179,7 @@ VALUES (
     'Anand Kumar',
     '9876543211',
     'anand.driver@smartfleet.io',
-    '5678',
+    NULL,
     'active',
     'KL-01-AB-1234',
     'DL-KL01-202100881'

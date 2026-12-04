@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 class AdminLoginRequest(BaseModel):
-    username: str = Field(..., description="Admin username (e.g. admin)")
+    username: str = Field(..., description="E.164 phone number of the provisioned admin account")
     password: str = Field(..., description="Admin password")
 
 class DriverRegisterRequest(BaseModel):

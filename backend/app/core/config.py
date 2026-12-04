@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -5,11 +6,15 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     DATABASE_URL: str = "sqlite+aiosqlite:////data/antigravity/smartfleet_backend/smartfleet.db"
     DB_ECHO: bool = False
-    JWT_SECRET: str = "smartfleet-dev-secret-key-change-in-prod-nh66-kerala-2026"
+    JWT_SECRET: str = Field(min_length=32)
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     BASE_DIR: str = "/data/antigravity/smartfleet_backend"
     UPLOAD_DIR: str = "/data/antigravity/smartfleet_backend/app/uploads"
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_VERIFY_SERVICE_SID: str = ""
+    CORS_ORIGINS: str = ""
     
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -30,5 +35,9 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://") and not url.startswith("postgresql+asyncpg://"):
             return url.replace("postgresql://", "postgresql+asyncpg://")
         return url
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 settings = Settings()

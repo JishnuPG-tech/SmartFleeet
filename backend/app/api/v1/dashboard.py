@@ -1020,7 +1020,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     function openOtpModal(defaultTripId = '') {
       const tripId = defaultTripId || (state.trips[0]?.id || 1);
-      const code = prompt(`Enter 4-digit Customer Delivery OTP for Trip #${tripId}:`, '1234');
+      const code = prompt(`Enter Customer Delivery OTP for Trip #${tripId}:`, '');
       if (!code) return;
 
       fetch(`/api/v1/pod/${tripId}/verify-otp`, {

@@ -267,11 +267,11 @@ fun SmartFleetApp(
                 } else {
                     PodWizardScreen(
                         shipment = shipment,
-                        onVerifyOtp = { id, otp, cb -> viewModel.verifyOtp(id, otp, cb) },
-                        onSubmitPod = { id, otp, photoPath, svg, done ->
-                            viewModel.submitPod(id, otp, photoPath, svg) {
-                                viewModel.emitMessage(strings.deliverySuccess)
-                                done()
+                        onRequestOtp = { id, cb -> viewModel.requestPodOtp(id, cb) },
+                        onSubmitPod = { id, otp, photoPath, svg, result ->
+                            viewModel.submitPod(id, otp, photoPath, svg) { success, message ->
+                                if (success) viewModel.emitMessage(strings.deliverySuccess)
+                                result(success, message)
                             }
                         },
                         onBack = { activePodShipmentId = null },
@@ -308,7 +308,7 @@ fun SmartFleetApp(
                         viewModel.dispatchNewLoad(
                             origin, dest, cargo, weight, rName, rPhone, drvId, notes, allowance,
                         ) { created ->
-                            viewModel.emitMessage("${strings.dispatchSuccess} (${created.code}, OTP ${created.otp})")
+                            viewModel.emitMessage("${strings.dispatchSuccess} (${created.code})")
                         }
                     },
                     onApproveDriver = { viewModel.approveDriver(it) },

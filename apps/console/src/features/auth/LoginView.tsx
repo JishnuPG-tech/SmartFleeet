@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EnterpriseLogo } from '../../shared/ui/EnterpriseLogo';
 import { fleetStore } from '../../shared/api/client';
-import { loginAdminApi } from '../../shared/api/supabase';
+import { clearAuthToken, loginAdminApi } from '../../shared/api/supabase';
 import { useToast } from '../../shared/ui/Toast';
 
 export const LoginView: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [email, setEmail] = useState('Jishnupg2005@gmail.com');
-  const [password, setPassword] = useState('Jishnu2005');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -48,43 +48,33 @@ export const LoginView: React.FC = () => {
     const trimmedEmail = email.trim().toLowerCase();
 
     try {
-      // 1. Attempt connection to Backend API
-      let authenticated = false;
-      let userName = 'Jishnu PG';
-      let userRole: 'super_admin' | 'dispatcher' = 'super_admin';
-
-      try {
-        const resData = await loginAdminApi(trimmedEmail, password);
-        if (resData && (resData.accessToken || resData.user)) {
-          authenticated = true;
-          userName = resData.user?.name || 'Jishnu PG';
-          userRole = resData.user?.role || 'super_admin';
-        }
-      } catch (authErr) {
-        console.warn('API login attempt:', authErr);
+      const response = await loginAdminApi(trimmedEmail, password);
+      const backendRole = response.user.role;
+      if (!['super_admin', 'dispatcher', 'admin'].includes(backendRole)) {
+        clearAuthToken();
+        throw new Error('This account is not authorized for the operations console.');
       }
 
-      // 2. Verified Enterprise Credentials verification (matches database record in Supabase)
-      if (
-        authenticated ||
-        (trimmedEmail === 'jishnupg2005@gmail.com' && password === 'Jishnu2005')
-      ) {
-        fleetStore.login(trimmedEmail, userRole);
-        showToast(`Welcome, ${userName} (Super Admin)`);
-        navigate('/dashboard');
-        return;
-      }
-
-      // Invalid credentials
+      const isOwner = backendRole === 'super_admin';
+      const role = isOwner ? 'super_admin' : 'dispatcher';
+      const userName = response.user.name || trimmedEmail;
+      fleetStore.login({
+        email: response.user.email || trimmedEmail,
+        name: userName,
+        roleTitle: isOwner ? 'Super Admin' : 'Dispatcher',
+        role,
+        isOwner,
+      });
+      showToast(`Welcome, ${userName}`);
+      navigate('/dashboard');
+    } catch (authError) {
       const nextFail = failCount + 1;
       setFailCount(nextFail);
+      setErrorMessage(authError instanceof Error ? authError.message : 'Sign-in failed.');
       if (nextFail >= 5) {
         setLockoutTime(Date.now() + 30000);
         setLockoutCountdown(30);
         setFailCount(0);
-        setErrorMessage('Too many failed attempts. Console locked for 30s.');
-      } else {
-        setErrorMessage('Invalid administrative email or password.');
       }
     } finally {
       setIsLoading(false);

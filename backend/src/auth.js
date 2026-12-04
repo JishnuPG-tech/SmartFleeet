@@ -4,7 +4,17 @@
  */
 const crypto = require("crypto");
 
-const JWT_SECRET = process.env.JWT_SECRET || "smartfleet-production-secret-key-2026";
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error("JWT_SECRET must be configured with at least 32 characters");
+  }
+  return secret;
+}
+
+function assertJwtSecret() {
+  getJwtSecret();
+}
 
 function base64UrlEncode(str) {
   return Buffer.from(str)
@@ -26,6 +36,7 @@ function base64UrlDecode(str) {
  * Sign payload and generate standard JWT (HMAC-SHA256)
  */
 function createToken(payload, expiresInSeconds = 7 * 24 * 3600) {
+  const secret = getJwtSecret();
   const header = { alg: "HS256", typ: "JWT" };
   const now = Math.floor(Date.now() / 1000);
   const fullPayload = {
@@ -38,7 +49,7 @@ function createToken(payload, expiresInSeconds = 7 * 24 * 3600) {
   const encodedPayload = base64UrlEncode(JSON.stringify(fullPayload));
 
   const signature = crypto
-    .createHmac("sha256", JWT_SECRET)
+    .createHmac("sha256", secret)
     .update(`${encodedHeader}.${encodedPayload}`)
     .digest("base64")
     .replace(/=/g, "")
@@ -53,13 +64,25 @@ function createToken(payload, expiresInSeconds = 7 * 24 * 3600) {
  */
 function verifyToken(token) {
   if (!token || typeof token !== "string") return null;
+  let secret;
+  try {
+    secret = getJwtSecret();
+  } catch {
+    return null;
+  }
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
   const [encodedHeader, encodedPayload, signature] = parts;
+  try {
+    const header = JSON.parse(base64UrlDecode(encodedHeader));
+    if (header.alg !== "HS256") return null;
+  } catch {
+    return null;
+  }
 
   const expectedSignature = crypto
-    .createHmac("sha256", JWT_SECRET)
+    .createHmac("sha256", secret)
     .update(`${encodedHeader}.${encodedPayload}`)
     .digest("base64")
     .replace(/=/g, "")
@@ -76,8 +99,8 @@ function verifyToken(token) {
   try {
     const payload = JSON.parse(base64UrlDecode(encodedPayload));
     const now = Math.floor(Date.now() / 1000);
-    if (payload.exp && payload.exp < now) {
-      return null; // Expired
+    if (!Number.isInteger(payload.exp) || payload.exp <= now) {
+      return null;
     }
     return payload;
   } catch (err) {
@@ -85,21 +108,25 @@ function verifyToken(token) {
   }
 }
 
-/**
- * Hash PIN using SHA-256 with salt
- */
-function hashPin(pin, salt = "smartfleet_salt") {
-  return crypto.createHash("sha256").update(`${salt}:${pin}`).digest("hex");
+function hashPin(pin) {
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(pin, salt, 64);
+  return `scrypt$${salt.toString("base64url")}$${derived.toString("base64url")}`;
 }
 
-/**
- * Verify PIN against stored hash or plaintext PIN
- */
 function verifyPin(inputPin, storedHash) {
-  if (!inputPin || !storedHash) return false;
-  if (inputPin === storedHash) return true; // Direct match (for demo seeds)
-  const hashed = hashPin(inputPin);
-  return hashed === storedHash;
+  if (!inputPin || typeof storedHash !== "string") return false;
+  const [scheme, saltText, hashText] = storedHash.split("$");
+  if (scheme !== "scrypt" || !saltText || !hashText) return false;
+  try {
+    const salt = Buffer.from(saltText, "base64url");
+    const expected = Buffer.from(hashText, "base64url");
+    if (salt.length !== 16 || expected.length !== 64) return false;
+    const actual = crypto.scryptSync(inputPin, salt, expected.length);
+    return crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -136,10 +163,24 @@ function authMiddleware(required = true) {
   };
 }
 
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    next();
+  };
+}
+
 module.exports = {
   createToken,
   verifyToken,
   hashPin,
   verifyPin,
   authMiddleware,
+  requireRole,
+  assertJwtSecret,
 };

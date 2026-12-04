@@ -6,19 +6,38 @@ from app.core.database import get_db
 from app.models.truck import Truck
 from app.models.trip import Trip
 from app.models.telemetry import TelemetryLog
+from app.models.user import User
 from app.schemas.telemetry import TelemetryPingRequest, TelemetryBroadcastPacket
+from app.services.auth_service import get_current_user
+from app.services.authorization import ADMIN_ROLES
 from app.services.websocket_manager import manager
 from app.services.tracking_service import haversine_distance
 
 router = APIRouter(prefix="/telemetry", tags=["GPS Telemetry Ingestion"])
 
 @router.post("/ping")
-async def ingest_telemetry_ping(req: TelemetryPingRequest, db: AsyncSession = Depends(get_db)):
+async def ingest_telemetry_ping(
+    req: TelemetryPingRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     # 1. Update Truck record
     result = await db.execute(select(Truck).filter(Truck.plate == req.truck_plate.strip()))
     truck = result.scalars().first()
     if not truck:
         raise HTTPException(status_code=404, detail=f"Truck '{req.truck_plate}' not found")
+    if user.role not in ADMIN_ROLES:
+        if user.role != "driver" or truck.assigned_driver_id != user.id:
+            raise HTTPException(status_code=403, detail="Cannot report telemetry for this truck")
+        if not req.trip_id:
+            raise HTTPException(status_code=400, detail="Driver telemetry requires an assigned trip")
+    if req.trip_id:
+        trip_result = await db.execute(select(Trip).filter(Trip.id == req.trip_id.strip()))
+        trip = trip_result.scalars().first()
+        if not trip or trip.truck_plate != truck.plate:
+            raise HTTPException(status_code=404, detail="Trip not found for this truck")
+        if user.role not in ADMIN_ROLES and trip.driver_id != user.id:
+            raise HTTPException(status_code=403, detail="Cannot report telemetry for this trip")
 
     now = datetime.now(timezone.utc)
     truck.last_latitude = req.latitude
@@ -29,8 +48,6 @@ async def ingest_telemetry_ping(req: TelemetryPingRequest, db: AsyncSession = De
 
     # 2. If active trip, calculate progressive distance
     if req.trip_id:
-        t_res = await db.execute(select(Trip).filter(Trip.id == req.trip_id.strip()))
-        trip = t_res.scalars().first()
         if trip and trip.status == "running":
             dist_from_origin = haversine_distance(
                 trip.origin_lat, trip.origin_lng, req.latitude, req.longitude

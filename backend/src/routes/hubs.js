@@ -1,5 +1,8 @@
 const store = require("../store");
 const { sanitizeInput, recordAuditEvent, apiLimiter, getClientIp } = require("../security");
+const { requireRole } = require("../auth");
+
+const adminOnly = requireRole("admin", "dispatcher", "super_admin");
 
 function hubsRoutes(router) {
   // GET /api/hubs
@@ -14,7 +17,7 @@ function hubsRoutes(router) {
   });
 
   // POST /api/hubs (Create new hub/location)
-  router.post("/hubs", async (req, res) => {
+  router.post("/hubs", adminOnly, async (req, res) => {
     try {
       const sanitized = sanitizeInput(req.body) || {};
       const { name, name_ml, code, state, lat, lng, address } = sanitized;
@@ -61,7 +64,7 @@ function hubsRoutes(router) {
   });
 
   // PUT /api/hubs/:id
-  router.put("/hubs/:id", async (req, res) => {
+  router.put("/hubs/:id", adminOnly, async (req, res) => {
     try {
       const { id } = req.params;
       const sanitized = sanitizeInput(req.body) || {};
@@ -75,7 +78,7 @@ function hubsRoutes(router) {
   });
 
   // DELETE /api/hubs/:id
-  router.delete("/hubs/:id", async (req, res) => {
+  router.delete("/hubs/:id", adminOnly, async (req, res) => {
     try {
       const { id } = req.params;
       await store.deleteHub(id);

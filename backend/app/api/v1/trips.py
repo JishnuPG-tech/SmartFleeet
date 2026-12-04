@@ -12,7 +12,9 @@ from app.models.driver import Driver
 from app.models.user import User
 from app.models.alert import OperationalAlert
 from app.schemas.trip import TripCreate, TripUpdateStatus, TripOut, TripBreakdownRequest
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_user, require_roles
+from app.services.authorization import ADMIN_ROLES, assert_trip_access
+from app.services.twilio_verify import normalize_phone
 from app.services.websocket_manager import manager
 
 router = APIRouter(prefix="/trips", tags=["Trips & Freight Dispatch"])
@@ -21,18 +23,31 @@ router = APIRouter(prefix="/trips", tags=["Trips & Freight Dispatch"])
 async def list_trips(
     status: Optional[str] = Query(None, description="Filter by trip status (waiting, accepted, running, breakdown, delivered, failed)"),
     driver_id: Optional[str] = Query(None, description="Filter by assigned driver ID"),
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     query = select(Trip).options(selectinload(Trip.pod)).order_by(Trip.created_at.desc())
+    if user.role in ADMIN_ROLES:
+        if driver_id:
+            query = query.filter(Trip.driver_id == driver_id.strip())
+    elif user.role == "driver":
+        if driver_id and driver_id.strip() != user.id:
+            raise HTTPException(status_code=403, detail="Cannot list another driver's trips")
+        query = query.filter(Trip.driver_id == user.id)
+    else:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     if status:
         query = query.filter(Trip.status == status.strip().lower())
-    if driver_id:
-        query = query.filter(Trip.driver_id == driver_id.strip())
     result = await db.execute(query)
     return result.scalars().all()
 
 @router.post("", response_model=TripOut)
-async def create_trip(req: TripCreate, db: AsyncSession = Depends(get_db)):
+async def create_trip(
+    req: TripCreate,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    recipient_phone = normalize_phone(req.recipient_phone) if req.recipient_phone else None
     # Verify truck plate
     t_res = await db.execute(select(Truck).filter(Truck.plate == req.truck_plate.strip()))
     truck = t_res.scalars().first()
@@ -57,6 +72,7 @@ async def create_trip(req: TripCreate, db: AsyncSession = Depends(get_db)):
         weight_tons=req.weight_tons,
         truck_plate=req.truck_plate.strip(),
         driver_id=req.driver_id,
+        recipient_phone=recipient_phone,
         status="waiting",
         scheduled_start=req.scheduled_start or datetime.now(timezone.utc),
         total_distance_km=req.total_distance_km or 180.0,
@@ -110,19 +126,29 @@ async def get_driver_active_trip(
     return trip
 
 @router.get("/{id}", response_model=TripOut)
-async def get_trip(id: str, db: AsyncSession = Depends(get_db)):
+async def get_trip(
+    id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
     return trip
 
 @router.post("/{id}/accept", response_model=TripOut)
-async def accept_trip(id: str, db: AsyncSession = Depends(get_db)):
+async def accept_trip(
+    id: str,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin", "driver")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
 
     trip.status = "accepted"
     await db.commit()
@@ -139,11 +165,16 @@ async def accept_trip(id: str, db: AsyncSession = Depends(get_db)):
     return trip_loaded
 
 @router.post("/{id}/start", response_model=TripOut)
-async def start_trip(id: str, db: AsyncSession = Depends(get_db)):
+async def start_trip(
+    id: str,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin", "driver")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
 
     now = datetime.now(timezone.utc)
     trip.status = "running"
@@ -170,11 +201,17 @@ async def start_trip(id: str, db: AsyncSession = Depends(get_db)):
     return trip_loaded
 
 @router.post("/{id}/breakdown", response_model=TripOut)
-async def report_breakdown(id: str, req: TripBreakdownRequest, db: AsyncSession = Depends(get_db)):
+async def report_breakdown(
+    id: str,
+    req: TripBreakdownRequest,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin", "driver")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
 
     now = datetime.now(timezone.utc)
     trip.status = "breakdown"
@@ -217,11 +254,17 @@ async def report_breakdown(id: str, req: TripBreakdownRequest, db: AsyncSession 
     return trip_loaded
 
 @router.post("/{id}/fail", response_model=TripOut)
-async def report_delivery_failed(id: str, remarks: Optional[str] = Query(None), db: AsyncSession = Depends(get_db)):
+async def report_delivery_failed(
+    id: str,
+    remarks: Optional[str] = Query(None),
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin", "driver")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
 
     now = datetime.now(timezone.utc)
     trip.status = "failed"
@@ -253,13 +296,23 @@ async def report_delivery_failed(id: str, remarks: Optional[str] = Query(None), 
     return trip_loaded
 
 @router.patch("/{id}/status", response_model=TripOut)
-async def update_trip_status(id: str, req: TripUpdateStatus, db: AsyncSession = Depends(get_db)):
+async def update_trip_status(
+    id: str,
+    req: TripUpdateStatus,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin", "driver")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).options(selectinload(Trip.pod)).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:
         raise HTTPException(status_code=404, detail=f"Trip '{id}' not found")
+    assert_trip_access(user, trip)
 
     new_status = req.status.value if hasattr(req.status, 'value') else req.status
+    if new_status == "delivered":
+        raise HTTPException(status_code=409, detail="Delivery must be completed through proof of delivery")
+    if user.role == "driver" and new_status not in {"accepted", "running", "breakdown", "failed"}:
+        raise HTTPException(status_code=403, detail="Driver cannot set this trip status")
     trip.status = new_status
     now = datetime.now(timezone.utc)
 

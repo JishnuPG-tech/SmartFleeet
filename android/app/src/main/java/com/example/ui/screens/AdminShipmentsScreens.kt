@@ -457,19 +457,19 @@ fun AdminShipmentDetailScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                "+91 ${shipment.receiverPhone}",
+                                shipment.receiverPhone,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (shipment.otpLocked) colors.destructiveSoft else colors.brandLight,
+                            color = if (shipment.status == "delivered") colors.brandLight else colors.surfaceHighlight,
                         ) {
                             Text(
-                                text = if (shipment.otpLocked) "LOCKED" else "OTP: ${shipment.otp}",
+                                text = if (shipment.status == "delivered") "Recipient verified" else "Recipient verification required",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (shipment.otpLocked) colors.destructive else colors.brand,
+                                color = if (shipment.status == "delivered") colors.brand else colors.textSecondary,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )

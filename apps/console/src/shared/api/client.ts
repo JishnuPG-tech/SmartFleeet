@@ -14,17 +14,7 @@ import {
   HubLocation,
 } from './types';
 import {
-  INITIAL_VEHICLES,
-  INITIAL_SHIPMENTS,
-  INITIAL_ALERTS,
-  INITIAL_APPROVALS,
-  INITIAL_AUDIT,
-  INITIAL_RELEASES,
-  INITIAL_TEAM,
-} from './mockData';
-import {
-  loginAdminApi,
-  getAuthToken,
+  clearAuthToken,
   fetchLiveShipments,
   createShipmentApi,
   assignShipmentApi,
@@ -35,7 +25,6 @@ import {
   rejectDriverApi,
   publishApkRelease,
   fetchLiveReleases,
-  setupSupabaseRealtime,
 } from './supabase';
 
 function toFrontendStatus(dbStatus: string): ShipmentStatus {
@@ -64,7 +53,7 @@ function toDriverStatus(dbAvailability: string): DriverStatus {
     on_leave: 'On Leave',
     offline: 'Offline',
   };
-  return map[a] || 'Available';
+  return map[a] || 'Inactive';
 }
 
 function toVehicleType(dbType: string): 'Lorry' | 'Mini truck' | 'Container' | 'Pickup' {
@@ -86,20 +75,7 @@ function extractCity(address: string, fallback: string): string {
 }
 
 class FleetStore {
-  drivers: Driver[] = [
-    {
-      id: "DRV-001",
-      name: "Jishnu",
-      phone: "+91 98765 43210",
-      status: "Available",
-      vehicle: "KL-07-CD-5678",
-      lic: "DL-KL07-202400999",
-      licExp: "2030-12-31",
-      onTime: 100,
-      trips: 0,
-      version: "1.0.19",
-    },
-  ];
+  drivers: Driver[] = [];
 
   hubs: HubLocation[] = (() => {
     try {
@@ -166,112 +142,45 @@ class FleetStore {
     this.notify();
   }
 
-  vehicles: Vehicle[] = [...INITIAL_VEHICLES];
-  shipments: Shipment[] = [...INITIAL_SHIPMENTS];
-  alerts: FleetAlert[] = [...INITIAL_ALERTS];
-  approvals: PendingApproval[] = [...INITIAL_APPROVALS];
-  auditLogs: AuditLogItem[] = [...INITIAL_AUDIT];
-  releases: AppRelease[] = [...INITIAL_RELEASES];
-  team: TeamMember[] = [
-    {
-      id: 'admin-jishnu',
-      name: 'Jishnu PG',
-      email: 'jishnupg2005@gmail.com',
-      phone: '+91 99999 99999',
-      role: 'super_admin',
-      isActive: true,
-      lastLogin: new Date().toISOString(),
-      createdAt: '2026-01-01T00:00:00Z',
-    },
-    ...INITIAL_TEAM,
-  ];
+  vehicles: Vehicle[] = [];
+  shipments: Shipment[] = [];
+  alerts: FleetAlert[] = [];
+  approvals: PendingApproval[] = [];
+  auditLogs: AuditLogItem[] = [];
+  releases: AppRelease[] = [];
+  team: TeamMember[] = [];
 
-  currentUser: UserSession | null = {
-    email: 'jishnupg2005@gmail.com',
-    name: 'Jishnu PG',
-    roleTitle: 'Owner · Super Admin',
-    role: 'super_admin',
-    isOwner: true,
-  };
+  currentUser: UserSession | null = null;
 
   private listeners: Set<() => void> = new Set();
   private isSyncing = false;
 
-  constructor() {
-    this.initRealtimeAndBackend();
-  }
-
-  async initRealtimeAndBackend() {
-    // 1. Ensure backend session
-    try {
-      const existingToken = getAuthToken();
-      if (!existingToken) {
-        await loginAdminApi('jishnupg2005@gmail.com', 'Jishnu2005');
-      }
-    } catch (e) {
-      console.warn('Initial admin login check:', e);
-    }
-
-    // 2. Initial fetch of live database rows
-    await this.syncAllFromBackendAndDatabase();
-
-    // 3. Setup Supabase Realtime listener on tables
-    try {
-      setupSupabaseRealtime((table, payload) => {
-        this.log(
-          `Realtime ${payload.eventType || 'UPDATE'}`,
-          table,
-          `Record: ${payload.new?.id || payload.old?.id || 'live'}`
-        );
-        this.syncAllFromBackendAndDatabase();
-      });
-    } catch (err) {
-      console.warn('Realtime subscription error:', err);
-    }
-  }
-
-  // Sync all live rows directly from Supabase / Backend API
-  async syncAllFromBackendAndDatabase() {
-    if (this.isSyncing) return;
+  async syncAllFromBackendAndDatabase(): Promise<boolean> {
+    if (this.isSyncing) return false;
     this.isSyncing = true;
     try {
       const [rawShipments, rawDrivers, rawVehicles, rawApprovals, rawReleases] = await Promise.all([
-        fetchLiveShipments().catch((e) => {
-          console.warn('fetchLiveShipments failed:', e);
-          return [];
-        }),
-        fetchLiveDrivers().catch((e) => {
-          console.warn('fetchLiveDrivers failed:', e);
-          return [];
-        }),
-        fetchLiveVehicles().catch((e) => {
-          console.warn('fetchLiveVehicles failed:', e);
-          return [];
-        }),
-        fetchPendingApprovalsApi().catch((e) => {
-          console.warn('fetchPendingApprovalsApi failed:', e);
-          return [];
-        }),
-        fetchLiveReleases().catch((e) => {
-          console.warn('fetchLiveReleases failed:', e);
-          return [];
-        }),
+        fetchLiveShipments(),
+        fetchLiveDrivers(),
+        fetchLiveVehicles(),
+        fetchPendingApprovalsApi(),
+        fetchLiveReleases(),
       ]);
 
       if (Array.isArray(rawDrivers)) {
         this.drivers = rawDrivers.map((d: any) => {
           const status = toDriverStatus(d.availability);
           return {
-            id: d.user_id,
-            name: d.users?.name || 'Driver',
-            phone: d.users?.phone || '+919847000000',
+            id: d.user_id || d.id,
+            name: d.name || d.users?.name || 'Driver',
+            phone: d.phone || d.users?.phone || '',
             status,
-            lic: d.licence_no || 'KL07 20180012345',
-            licExp: d.licence_expiry || '2028-12-31',
-            onTime: 96,
-            trips: status === 'On Trip' ? 14 : 9,
-            vehicle: '',
-            version: '2.1.0',
+            lic: d.license_no || d.licence_no || '',
+            licExp: d.licence_expiry || '',
+            onTime: 0,
+            trips: 0,
+            vehicle: d.vehicle_plate || '',
+            version: '',
             emergencyContact: d.emergency_contact_phone || undefined,
           };
         });
@@ -282,18 +191,18 @@ class FleetStore {
           id: v.id,
           reg: v.reg_no,
           type: toVehicleType(v.type),
-          cap: v.capacity_kg ? +(v.capacity_kg / 1000).toFixed(1) : 10,
+          cap: v.capacity_kg ? +(v.capacity_kg / 1000).toFixed(1) : 0,
           status: (v.status === 'on_trip' ? 'On Trip' : 'Available') as Vehicle['status'],
           driver: v.default_driver_id || '',
-          docExp: '2027-12-31',
-          km: 24500,
+          docExp: v.doc_expiry || '',
+          km: 0,
         }));
       }
 
       if (Array.isArray(rawShipments)) {
         this.shipments = rawShipments.map((s: any) => {
-          const fromCity = extractCity(s.pickup_address, 'Kochi');
-          const toCity = extractCity(s.drop_address, 'Kozhikode');
+          const fromCity = extractCity(s.pickup_address || s.origin, s.origin || '');
+          const toCity = extractCity(s.drop_address || s.destination, s.destination || '');
           const frontendStatus = toFrontendStatus(s.status);
           const prog =
             frontendStatus === 'In Transit'
@@ -309,17 +218,17 @@ class FleetStore {
             to: toCity,
             pAddr: s.pickup_address,
             dAddr: s.drop_address,
-            goods: s.goods_description || 'Freight Cargo',
+            goods: s.goods_description || s.goods_type || '',
             qty: 1,
-            wt: s.weight_kg ? +(s.weight_kg / 1000).toFixed(1) : 5,
+            wt: Number(s.weight_tons ?? (s.weight_kg ? s.weight_kg / 1000 : 0)),
             status: frontendStatus,
-            sched: s.scheduled_at || s.created_at || new Date().toISOString(),
-            driver: s.driver_id || s.driver?.id || null,
-            vehicle: s.vehicle_id || s.vehicle?.id || null,
+            sched: s.reporting_time || s.scheduled_at || s.created_at || '',
+            driver: s.assigned_driver_id || s.driver_id || s.driver?.id || null,
+            vehicle: s.assigned_vehicle_reg || s.vehicle_id || s.vehicle?.id || null,
             prog,
             delayed: false,
-            consignee: s.drop_contact_name || 'Consignee',
-            cphone: s.drop_contact_phone || '',
+            consignee: s.drop_contact_name || '',
+            cphone: s.recipient_phone || s.drop_contact_phone || '',
             version: s.version || 1,
           };
         });
@@ -327,19 +236,19 @@ class FleetStore {
 
       if (Array.isArray(rawApprovals)) {
         this.approvals = rawApprovals.map((p: any) => ({
-          id: p.user_id,
-          name: p.users?.name || 'Driver Applicant',
-          phone: p.users?.phone || '+919447000000',
-          lic: p.licence_no || 'KL05 20190099887',
-          type: p.licence_type || 'LMV-Transport',
-          exp: p.licence_expiry || '2029-08-20',
-          veh: p.vehicle_ownership || 'Company',
-          emg: `${p.emergency_contact_name || ''} (${p.emergency_contact_phone || ''})`,
+          id: p.user_id || p.id,
+          name: p.name || p.users?.name || 'Driver Applicant',
+          phone: p.phone || p.users?.phone || '',
+          lic: p.license_no || p.licence_no || '',
+          type: p.licence_type || '',
+          exp: p.licence_expiry || '',
+          veh: p.vehicle_plate || p.vehicle_ownership || '',
+          emg: p.emergency_contact_phone ? `${p.emergency_contact_name || ''} (${p.emergency_contact_phone})` : '',
           at: p.created_at || new Date().toISOString(),
         }));
       }
 
-      if (Array.isArray(rawReleases) && rawReleases.length > 0) {
+      if (Array.isArray(rawReleases)) {
         this.releases = rawReleases.map((r: any) => ({
           id: r.id,
           flavor: r.flavor,
@@ -348,10 +257,10 @@ class FleetStore {
           minSupportedVersionCode: r.min_supported_version_code,
           fileSizeMb: +(r.file_size_bytes / (1024 * 1024)).toFixed(1),
           sha256: r.sha256_checksum,
-          releaseNotesEn: r.release_notes_en || 'Update available',
-          releaseNotesMl: r.release_notes_ml || 'പുതിയ പതിപ്പ് ലഭ്യമാണ്',
-          rolloutPercentage: r.rollout_percentage || 100,
-          isHalted: false,
+          releaseNotesEn: r.release_notes_en || '',
+          releaseNotesMl: r.release_notes_ml || '',
+          rolloutPercentage: r.rollout_percentage ?? 0,
+          isHalted: r.is_halted ?? false,
           createdAt: r.created_at,
         }));
       }
@@ -403,8 +312,10 @@ class FleetStore {
 
       this.alerts = liveAlerts;
       this.notify();
+      return true;
     } catch (err) {
       console.warn('Sync all error:', err);
+      throw err;
     } finally {
       this.isSyncing = false;
     }
@@ -435,16 +346,7 @@ class FleetStore {
   }
 
   // Auth
-  login(email: string, role: 'super_admin' | 'dispatcher'): UserSession {
-    const isOwner = role === 'super_admin';
-    const isJishnu = email.toLowerCase().includes('jishnupg');
-    const user: UserSession = {
-      email,
-      name: isJishnu ? 'Jishnu PG' : isOwner ? 'Anil Kumar' : 'Divya S',
-      roleTitle: isOwner ? 'Owner · Super Admin' : 'Dispatcher',
-      role,
-      isOwner,
-    };
+  login(user: UserSession): UserSession {
     this.currentUser = user;
     this.log('Signed in', 'Operations Console', `Role: ${user.roleTitle}`);
     this.notify();
@@ -455,6 +357,7 @@ class FleetStore {
     if (this.currentUser) {
       this.log('Signed out', 'Operations Console');
     }
+    clearAuthToken();
     this.currentUser = null;
     this.notify();
   }

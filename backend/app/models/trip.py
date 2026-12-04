@@ -21,6 +21,7 @@ class Trip(Base, TimestampMixin):
     
     truck_plate: Mapped[str] = mapped_column(String(20), ForeignKey("trucks.plate"), index=True, nullable=False)
     driver_id: Mapped[str] = mapped_column(String(36), ForeignKey("drivers.id"), index=True, nullable=False)
+    recipient_phone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     
     status: Mapped[str] = mapped_column(String(20), default="waiting", index=True, nullable=False)
     scheduled_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

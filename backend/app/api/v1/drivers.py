@@ -6,12 +6,22 @@ from app.core.database import get_db
 from app.models.user import User
 from app.models.driver import Driver
 from app.schemas.driver import DriverCreate, DriverOut
+from app.services.auth_service import get_current_user, require_roles
+from app.services.authorization import ADMIN_ROLES
 
 router = APIRouter(prefix="/drivers", tags=["Drivers (Fleet Personnel)"])
 
 @router.get("", response_model=List[DriverOut])
-async def list_drivers(db: AsyncSession = Depends(get_db)):
-    query = select(Driver, User).join(User, Driver.id == User.id).order_by(User.full_name)
+async def list_drivers(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Driver, User).join(User, Driver.id == User.id)
+    if user.role not in ADMIN_ROLES:
+        if user.role != "driver":
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        query = query.filter(Driver.id == user.id)
+    query = query.order_by(User.full_name)
     result = await db.execute(query)
     drivers_out = []
     for d, u in result.all():
@@ -30,7 +40,11 @@ async def list_drivers(db: AsyncSession = Depends(get_db)):
     return drivers_out
 
 @router.post("", response_model=DriverOut)
-async def create_driver(req: DriverCreate, db: AsyncSession = Depends(get_db)):
+async def create_driver(
+    req: DriverCreate,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin")),
+    db: AsyncSession = Depends(get_db),
+):
     # Check phone or license duplicate
     existing_u = await db.execute(select(User).filter(User.phone == req.phone.strip()))
     if existing_u.scalars().first():
@@ -71,7 +85,13 @@ async def create_driver(req: DriverCreate, db: AsyncSession = Depends(get_db)):
     )
 
 @router.get("/{id}", response_model=DriverOut)
-async def get_driver(id: str, db: AsyncSession = Depends(get_db)):
+async def get_driver(
+    id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role not in ADMIN_ROLES and (user.role != "driver" or id != user.id):
+        raise HTTPException(status_code=403, detail="Cannot access another driver's profile")
     query = select(Driver, User).join(User, Driver.id == User.id).filter(Driver.id == id)
     result = await db.execute(query)
     row = result.first()

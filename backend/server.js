@@ -12,6 +12,7 @@ const http = require("http");
 const url = require("url");
 
 const authRoutes = require("./src/routes/auth");
+const { authMiddleware, requireRole, assertJwtSecret } = require("./src/auth");
 const shipmentRoutes = require("./src/routes/shipments");
 const driverRoutes = require("./src/routes/drivers");
 const hubsRoutes = require("./src/routes/hubs");
@@ -47,24 +48,25 @@ if (express) {
   });
 
   // 2. Strict CORS policy
-  try {
-    const cors = require("cors");
-    app.use(cors({
-      origin: true,
-      methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "x-access-token", "Accept"],
-      credentials: true,
-      maxAge: 86400,
-    }));
-  } catch (_) {
-    app.use((req, res, next) => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-access-token, Accept");
-      if (req.method === "OPTIONS") return res.sendStatus(204);
-      next();
-    });
-  }
+  const cors = require("cors");
+  const allowedOrigins = new Set(
+    (process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+    credentials: false,
+    maxAge: 86400,
+  }));
 
   // 3. Safe Body Parsing (DoS protection: 5MB limit)
   app.use(express.json({ limit: "5mb" }));
@@ -118,7 +120,7 @@ if (express) {
   });
 
   // 7. Security Audit Trail Endpoint
-  app.get("/api/audit-logs", (req, res) => {
+  app.get("/api/audit-logs", authMiddleware(), requireRole("admin", "dispatcher", "super_admin"), (req, res) => {
     const limit = parseInt(req.query.limit || "50", 10);
     res.json({ success: true, count: limit, logs: getAuditLogs(limit) });
   });
@@ -126,6 +128,7 @@ if (express) {
   // 8. Mount Business Domain Routes
   const apiRouter = express.Router();
   authRoutes(apiRouter);
+  apiRouter.use(authMiddleware());
   shipmentRoutes(apiRouter);
   driverRoutes(apiRouter);
   hubsRoutes(apiRouter);
@@ -152,7 +155,17 @@ if (express) {
   // Zero-dependency fallback mode with security headers
   server = http.createServer(async (req, res) => {
     applySecurityHeaders(res);
-    res.setHeader("Access-Control-Allow-Origin", "*");
+    const origin = req.headers.origin;
+    const allowedOrigins = new Set(
+      (process.env.CORS_ORIGINS || "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    );
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+    }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-access-token");
     if (req.method === "OPTIONS") {
@@ -180,6 +193,7 @@ if (express) {
 }
 
 function start(port = PORT, host = HOST) {
+  assertJwtSecret();
   return new Promise((resolve, reject) => {
     server.listen(port, host, () => {
       console.log();

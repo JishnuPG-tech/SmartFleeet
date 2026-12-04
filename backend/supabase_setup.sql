@@ -157,14 +157,13 @@ ALTER TABLE public.proof_of_delivery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.telemetry_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.operational_alerts ENABLE ROW LEVEL SECURITY;
 
--- Allow Service Role and authenticated backend full access
-CREATE POLICY IF NOT EXISTS "Service role full access on users" ON public.users FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on drivers" ON public.drivers FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on trucks" ON public.trucks FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on trips" ON public.trips FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on pod" ON public.proof_of_delivery FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on telemetry" ON public.telemetry_logs FOR ALL USING (true);
-CREATE POLICY IF NOT EXISTS "Service role full access on alerts" ON public.operational_alerts FOR ALL USING (true);
+-- No client-facing policies are defined. Trusted backend functions use
+-- service_role, which bypasses RLS; anon/authenticated clients are denied.
+REVOKE ALL ON TABLE public.users, public.drivers, public.trucks, public.trips,
+    public.proof_of_delivery, public.telemetry_logs, public.operational_alerts
+    FROM anon, authenticated;
+
+ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS recipient_phone VARCHAR(20);
 
 -- =============================================================================
 -- SUPABASE REALTIME REPLICATION
@@ -177,11 +176,15 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.trips, public.trucks, publi
 -- =============================================================================
 -- 1. Admin & Drivers
 INSERT INTO public.users (id, phone, full_name, role, hashed_password) VALUES
-('2a500149-3124-4529-9221-32ddf5dfd299', '+91 98950 00000', 'Fleet Manager (Kochi HQ)', 'admin', 'b2'),
-('3b600250-4235-5630-a332-43eef6efd3aa', '+91 94471 23456', 'Muhammed Shafi', 'driver', 'b2'),
-('4c700361-5346-6741-b443-54ffa7fea4bb', '+91 98462 34567', 'Suresh Kumar', 'driver', 'b2'),
-('5d800472-6457-7852-c554-6500b80fb5cc', '+91 97453 45678', 'Rajesh Pillai', 'driver', 'b2')
+('2a500149-3124-4529-9221-32ddf5dfd299', '+91 98950 00000', 'Fleet Manager (Kochi HQ)', 'admin', NULL),
+('3b600250-4235-5630-a332-43eef6efd3aa', '+91 94471 23456', 'Muhammed Shafi', 'driver', NULL),
+('4c700361-5346-6741-b443-54ffa7fea4bb', '+91 98462 34567', 'Suresh Kumar', 'driver', NULL),
+('5d800472-6457-7852-c554-6500b80fb5cc', '+91 97453 45678', 'Rajesh Pillai', 'driver', NULL)
 ON CONFLICT (phone) DO NOTHING;
+UPDATE public.users
+SET hashed_password = NULL
+WHERE phone IN ('+91 98950 00000', '+91 94471 23456', '+91 98462 34567', '+91 97453 45678')
+  AND hashed_password = 'b2';
 
 INSERT INTO public.drivers (id, license_number, experience_years, current_truck_plate, status, total_trips_completed) VALUES
 ('3b600250-4235-5630-a332-43eef6efd3aa', 'KL-07-2015-0082910', 8, 'KL 07 CD 4589', 'available', 142),

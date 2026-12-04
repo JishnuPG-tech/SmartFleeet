@@ -1,6 +1,5 @@
 package com.example.data.repository
 
-import com.example.BuildConfig
 import com.example.data.local.AlertEntity
 import com.example.data.local.KeralaHub
 import com.example.data.local.KeralaHubs
@@ -14,22 +13,20 @@ import com.example.data.local.TelemetryLogEntity
 import com.example.data.local.UserEntity
 import com.example.data.remote.RemoteClientFactory
 import com.example.data.remote.RemoteLocationPingPayload
-import com.example.data.remote.RemoteNotificationPayload
+import com.example.data.remote.RemoteAssignmentRequest
+import com.example.data.remote.RemoteCancelShipmentRequest
+import com.example.data.remote.RemoteMilestoneRequest
+import com.example.data.remote.RemoteSosPayload
 import com.example.data.remote.RemotePodPayload
+import com.example.data.remote.RemoteShipmentDraft
 import com.example.data.remote.RemoteShipmentDto
-import com.example.data.remote.RemoteShipmentStatusPatch
 import com.example.data.remote.SyncBackendMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.UUID
 import kotlin.random.Random
-
-data class OtpVerificationResult(
-    val verified: Boolean,
-    val locked: Boolean,
-    val remainingAttempts: Int,
-)
 
 data class SyncSummary(
     val mode: SyncBackendMode,
@@ -39,8 +36,9 @@ data class SyncSummary(
 
 class SmartFleetRepository(
     private val dao: SmartFleetDao,
+    private val authTokenProvider: () -> String? = { null },
 ) {
-    private val supabaseApi = RemoteClientFactory.createSupabaseApi()
+    private val edgeApi = RemoteClientFactory.createEdgeApi(authTokenProvider)
     val backendMode: SyncBackendMode = RemoteClientFactory.detectBackendMode()
 
     val usersFlow: Flow<List<UserEntity>> = dao.observeAllUsers()
@@ -68,8 +66,6 @@ class SmartFleetRepository(
         if (cleanIdentifier.isEmpty() || cleanPassword.isEmpty()) return@withContext null
 
         val isEmail = cleanIdentifier.contains("@")
-        val edgeApi = RemoteClientFactory.createEdgeApi()
-
         // 1. Try Remote Edge Function API
         if (edgeApi != null) {
             val resp = runCatching {
@@ -81,7 +77,8 @@ class SmartFleetRepository(
                 }
             }.getOrNull()
 
-            if (resp != null && resp.isSuccessful) {
+            if (resp == null || !resp.isSuccessful) return@withContext null
+            if (resp.isSuccessful) {
                 resp.body()?.accessToken?.takeIf { it.isNotBlank() }?.let { token ->
                     onToken(token)
                 }
@@ -93,7 +90,7 @@ class SmartFleetRepository(
                         name = u.name,
                         phone = u.phone,
                         email = u.email,
-                        pinHash = cleanPassword,
+                        pinHash = PinHasher.hash(u.phone, cleanPassword),
                         company = if (isEmail) "SmartFleet Global" else "",
                         hub = if (isEmail) "Cochin Marine Terminal Hub, Kochi" else "",
                         vehiclePlate = u.plate.orEmpty(),
@@ -104,10 +101,12 @@ class SmartFleetRepository(
                     dao.upsertUser(mapped)
                     return@withContext mapped
                 }
+                return@withContext null
             }
         }
 
         // 2. Local database fallback
+        if (backendMode != SyncBackendMode.OFFLINE_LOCAL) return@withContext null
         val cleanPhone = cleanIdentifier.filter(Char::isDigit).takeLast(10)
         val user = (if (isEmail) {
             dao.getUserByEmail(cleanIdentifier.lowercase())
@@ -117,22 +116,26 @@ class SmartFleetRepository(
             null
         }) ?: return@withContext null
 
-        val expectedHash = PinHasher.hash(user.phone, cleanPassword)
-        if ((user.pinHash == expectedHash || user.pinHash == cleanPassword) && user.status != "blocked") {
+        if (PinHasher.verify(user.phone, cleanPassword, user.pinHash) && user.status != "blocked") {
             user
         } else {
             null
         }
     }
 
-    suspend fun registerFcmToken(authToken: String, installId: String, fcmToken: String) = withContext(Dispatchers.IO) {
-        val edgeApi = RemoteClientFactory.createEdgeApi() ?: return@withContext
+    suspend fun registerFcmToken(
+        installId: String,
+        fcmToken: String,
+        userId: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val api = edgeApi ?: return@withContext
+        if (authTokenProvider().isNullOrBlank()) return@withContext
         runCatching {
-            edgeApi.registerDeviceToken(
-                "Bearer $authToken",
+            api.registerDeviceToken(
                 com.example.data.remote.RemoteDeviceTokenRequest(
                     installationId = installId,
                     token = fcmToken,
+                    userId = userId,
                 )
             )
         }
@@ -203,43 +206,20 @@ class SmartFleetRepository(
         newUser
     }
 
-    suspend fun approveDriver(driverId: String, authToken: String? = null) = withContext(Dispatchers.IO) {
-        val driver = dao.getUserById(driverId) ?: return@withContext
-        dao.updateUser(driver.copy(status = "available", online = true))
-
-        val edgeApi = RemoteClientFactory.createEdgeApi()
-        if (edgeApi != null && !authToken.isNullOrBlank()) {
-            runCatching {
-                edgeApi.approveDriver("Bearer $authToken", driverId)
+    suspend fun approveDriver(driverId: String) = withContext(Dispatchers.IO) {
+        val api = edgeApi
+        if (backendMode == SyncBackendMode.EDGE_API) {
+            if (authTokenProvider().isNullOrBlank()) {
+                throw IllegalStateException("Sign in as an administrator to approve drivers.")
+            }
+            val response = api?.approveDriver(driverId)
+                ?: throw IllegalStateException("Fleet API is unavailable.")
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Driver approval failed (${response.code()}).")
             }
         }
-
-        if (backendMode == SyncBackendMode.SUPABASE_DIRECT && supabaseApi != null) {
-            runCatching {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi.patchUserStatus(
-                    apiKey = key,
-                    bearer = "Bearer $key",
-                    phoneFilter = "eq.${driver.phone}",
-                    patch = com.example.data.remote.RemoteUserStatusPatch("active"),
-                )
-                supabaseApi.patchDriverStatus(
-                    apiKey = key,
-                    bearer = "Bearer $key",
-                    phoneFilter = "eq.${driver.phone}",
-                    patch = com.example.data.remote.RemoteDriverStatusPatch("active", "available"),
-                )
-                supabaseApi.insertNotification(
-                    apiKey = key,
-                    bearer = "Bearer $key",
-                    payload = RemoteNotificationPayload(
-                        shipmentId = "system",
-                        title = "Account Approved!",
-                        message = "Your driver account is active. You can now accept loads.",
-                        type = "dispatch",
-                    ),
-                )
-            }
+        dao.getUserById(driverId)?.let { driver ->
+            dao.updateUser(driver.copy(status = "available", online = true))
         }
     }
 
@@ -296,7 +276,6 @@ class SmartFleetRepository(
     ): ShipmentEntity = withContext(Dispatchers.IO) {
         val driver = dao.getUserById(driverId)
         val tripNumber = Random.nextInt(1045, 9999)
-        val otp = Random.nextInt(100_000, 999_999).toString()
         val distanceKm = KeralaHubs.calculateRoadDistanceKm(
             origin.lat,
             origin.lng,
@@ -327,7 +306,7 @@ class SmartFleetRepository(
             totalDistanceKm = distanceKm,
             allowanceAmount = allowanceAmount,
             isPaid = false,
-            otp = otp,
+            otp = "",
             updatedAt = System.currentTimeMillis(),
             syncPending = true,
         )
@@ -344,6 +323,7 @@ class SmartFleetRepository(
         }
         if (!offlineForced) {
             pushShipmentToRemote(shipment)
+            dao.updateShipment(shipment.copy(syncPending = false))
         }
         shipment
     }
@@ -357,12 +337,16 @@ class SmartFleetRepository(
         offlineForced: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         val current = dao.getShipmentById(shipmentId) ?: return@withContext
+        val remoteConfirmed = !offlineForced && backendMode == SyncBackendMode.EDGE_API
+        if (remoteConfirmed) {
+            patchShipmentStatusRemote(current.copy(status = newStatus), declineReason ?: eventText)
+        }
         val updated = current.copy(
             status = newStatus,
             progress = progress,
             declineReason = declineReason ?: current.declineReason,
             updatedAt = System.currentTimeMillis(),
-            syncPending = true,
+            syncPending = !remoteConfirmed,
         )
         dao.updateShipment(updated)
         dao.insertEvent(
@@ -378,47 +362,16 @@ class SmartFleetRepository(
                 dao.updateUser(drv.copy(status = "available", totalTripsCompleted = completed))
             }
         }
-        if (!offlineForced) {
-            patchShipmentStatusRemote(updated)
-        }
     }
 
-    suspend fun verifyDeliveryOtp(shipmentId: String, enteredOtp: String): OtpVerificationResult =
-        withContext(Dispatchers.IO) {
-            val shipment = dao.getShipmentById(shipmentId)
-                ?: return@withContext OtpVerificationResult(false, false, 0)
-            if (shipment.otpLocked) {
-                return@withContext OtpVerificationResult(false, true, 0)
-            }
-            val cleaned = enteredOtp.filter(Char::isDigit)
-            if (cleaned == shipment.otp) {
-                OtpVerificationResult(verified = true, locked = false, remainingAttempts = 5 - shipment.otpAttempts)
-            } else {
-                val attempts = shipment.otpAttempts + 1
-                val locked = attempts >= 5
-                dao.updateShipment(
-                    shipment.copy(
-                        otpAttempts = attempts,
-                        otpLocked = locked,
-                        updatedAt = System.currentTimeMillis(),
-                    ),
-                )
-                if (locked) {
-                    dao.insertEvent(
-                        ShipmentEventEntity(
-                            shipmentId = shipmentId,
-                            type = "otp_locked",
-                            text = "OTP locked",
-                        ),
-                    )
-                }
-                OtpVerificationResult(
-                    verified = false,
-                    locked = locked,
-                    remainingAttempts = (5 - attempts).coerceAtLeast(0),
-                )
-            }
+    suspend fun requestDeliveryOtp(shipmentId: String) = withContext(Dispatchers.IO) {
+        if (backendMode != SyncBackendMode.EDGE_API || authTokenProvider().isNullOrBlank()) {
+            throw IOException("Recipient verification requires an authenticated online session.")
         }
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.requestPodOtp(shipmentId)
+        if (!response.isSuccessful) throw IOException("Unable to send recipient verification code (${response.code()}).")
+    }
 
     suspend fun submitProofOfDelivery(
         shipmentId: String,
@@ -428,24 +381,51 @@ class SmartFleetRepository(
         offlineForced: Boolean,
     ) = withContext(Dispatchers.IO) {
         val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
+        if (offlineForced || backendMode != SyncBackendMode.EDGE_API) {
+            throw IOException("Delivery cannot be confirmed offline. Reconnect and verify the recipient code.")
+        }
         val pod = PodRecordEntity(
             shipmentId = shipmentId,
-            otpCode = otpCode,
+            otpCode = "",
             photoPath = photoPath,
             signatureSvg = signatureSvg,
             recipientName = shipment.receiverName,
-            syncPending = true,
+            syncPending = false,
         )
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.submitPod(
+            RemotePodPayload(
+                shipmentId = shipmentId,
+                receiverName = shipment.receiverName,
+                otp = otpCode,
+                signatureUrl = signatureSvg,
+                lat = shipment.lastLat,
+                lng = shipment.lastLng,
+            ),
+        )
+        if (!response.isSuccessful) {
+            throw IOException("Recipient verification or delivery confirmation failed (${response.code()}).")
+        }
         dao.upsertPodRecord(pod)
-        transitionShipmentStatus(
-            shipmentId = shipmentId,
-            newStatus = "delivered",
-            eventText = "Delivered! OTP verified, dockside photo captured & consignee signed.",
-            progress = 1.0f,
-            offlineForced = offlineForced,
+        dao.updateShipment(
+            shipment.copy(
+                status = "delivered",
+                progress = 1.0f,
+                syncPending = false,
+                updatedAt = System.currentTimeMillis(),
+            ),
         )
-        if (!offlineForced) {
-            pushPodRemote(pod)
+        dao.insertEvent(
+            ShipmentEventEntity(
+                shipmentId = shipmentId,
+                type = "delivered",
+                text = "Delivery confirmed by the authenticated fleet API.",
+            ),
+        )
+        shipment.driverId?.let { driverId ->
+            dao.getUserById(driverId)?.let { driver ->
+                dao.updateUser(driver.copy(status = "available", totalTripsCompleted = driver.totalTripsCompleted + 1))
+            }
         }
     }
 
@@ -454,6 +434,9 @@ class SmartFleetRepository(
         reason: String,
         offlineForced: Boolean,
     ) = withContext(Dispatchers.IO) {
+        if (backendMode == SyncBackendMode.EDGE_API) {
+            throw IllegalStateException("Delivery overrides are disabled until an audited server-side workflow is configured.")
+        }
         val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
         val updated = shipment.copy(
             status = "delivered",
@@ -484,6 +467,21 @@ class SmartFleetRepository(
     suspend fun reassignShipment(shipmentId: String, newDriverId: String) = withContext(Dispatchers.IO) {
         val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
         val newDriver = dao.getUserById(newDriverId) ?: return@withContext
+        val remoteConfirmed = if (backendMode == SyncBackendMode.EDGE_API) {
+            if (authTokenProvider().isNullOrBlank()) {
+                throw IOException("Sign in as an administrator to reassign shipments.")
+            }
+            val vehiclePlate = newDriver.vehiclePlate.takeIf(String::isNotBlank)
+                ?: throw IOException("The selected driver has no registered vehicle.")
+            val response = edgeApi?.assignShipment(
+                shipmentId,
+                RemoteAssignmentRequest(newDriverId, vehiclePlate),
+            ) ?: throw IOException("Fleet API is unavailable.")
+            if (!response.isSuccessful) throw IOException("Shipment reassignment failed (${response.code()}).")
+            true
+        } else {
+            false
+        }
 
         shipment.driverId?.let { oldId ->
             if (oldId != newDriverId) {
@@ -499,7 +497,7 @@ class SmartFleetRepository(
                 status = "assigned",
                 declineReason = null,
                 updatedAt = System.currentTimeMillis(),
-                syncPending = true,
+                syncPending = !remoteConfirmed,
             ),
         )
         dao.insertEvent(
@@ -593,14 +591,7 @@ class SmartFleetRepository(
             )
         }
         if (!offlineForced) {
-            pushAlertRemote(
-                RemoteNotificationPayload(
-                    shipmentId = alert.shipmentId ?: "system",
-                    title = alert.title,
-                    message = alert.description,
-                    type = "sos",
-                ),
-            )
+            pushSosRemote(alert.shipmentId, lat, lng)
         }
     }
 
@@ -609,71 +600,64 @@ class SmartFleetRepository(
     }
 
     suspend fun pullRemoteShipments() = withContext(Dispatchers.IO) {
-        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext
-        runCatching {
-            val key = BuildConfig.SUPABASE_ANON_KEY
-            val response = supabaseApi.fetchShipments(key, "Bearer $key")
-            if (response.isSuccessful) {
-                val list = response.body().orEmpty().filter {
-                    val dName = it.assignedDriverName ?: ""
-                    dName !in listOf("Rahul Nair", "Anand Kumar") && it.id !in listOf("SHP-2026-003", "SHP-2026-002")
-                }
-                for (remote in list) {
-                    val existing = dao.getShipmentById(remote.id)
-                    val safeRemoteStatus = if (remote.status in listOf("arriving", "arrived") && (existing?.progress ?: 0f) < 0.90f) {
-                        "transit"
-                    } else {
-                        remote.status
-                    }
-                    if (existing != null) {
-                        if (!existing.syncPending) {
-                            dao.updateShipment(
-                                existing.copy(
-                                    status = safeRemoteStatus,
-                                    driverId = remote.assignedDriverId ?: existing.driverId,
-                                    driverName = remote.assignedDriverName ?: existing.driverName,
-                                    truckPlate = remote.assignedVehicleReg ?: existing.truckPlate,
-                                    cargoTitle = remote.goodsType.ifBlank { existing.cargoTitle },
-                                    weightTons = if (remote.weightTons > 0.0) remote.weightTons else existing.weightTons,
-                                    totalDistanceKm = if (remote.distanceKm > 0.0) remote.distanceKm.toInt() else existing.totalDistanceKm,
-                                    updatedAt = System.currentTimeMillis(),
-                                )
-                            )
-                        }
-                    } else {
-                        val originHub = KeralaHubs.findByName(remote.origin)
-                        val destHub = KeralaHubs.findByName(remote.destination)
-                        dao.upsertShipment(
-                            ShipmentEntity(
-                                id = remote.id,
-                                code = remote.id.takeLast(4).let { if (it.startsWith("-")) it.substring(1) else it },
-                                originCity = originHub.name,
-                                originCode = originHub.code,
-                                originLat = originHub.lat,
-                                originLng = originHub.lng,
-                                destCity = destHub.name,
-                                destCode = destHub.code,
-                                destLat = destHub.lat,
-                                destLng = destHub.lng,
-                                cargoTitle = remote.goodsType,
-                                weightTons = if (remote.weightTons > 0.0) remote.weightTons else 15.0,
-                                receiverName = "Hub Manager",
-                                receiverPhone = "9876543210",
-                                notes = "Express Freight Route",
-                                driverId = remote.assignedDriverId,
-                                driverName = remote.assignedDriverName,
-                                truckPlate = remote.assignedVehicleReg,
-                                status = remote.status,
-                                progress = if (remote.status == "delivered") 1.0f else if (remote.status == "transit") 0.5f else 0.0f,
-                                totalDistanceKm = if (remote.distanceKm > 0.0) remote.distanceKm.toInt() else 350,
-                                allowanceAmount = 2400,
-                                isPaid = false,
-                                otp = "4422",
-                                syncPending = false,
-                            )
+        val api = edgeApi ?: return@withContext
+        if (authTokenProvider().isNullOrBlank()) return@withContext
+        val response = api.fetchShipments()
+        if (!response.isSuccessful) throw IOException("Shipment sync failed (${response.code()}).")
+        for (remote in response.body().orEmpty()) {
+            val existing = dao.getShipmentById(remote.id)
+            if (existing != null) {
+                if (!existing.syncPending) {
+                    dao.updateShipment(
+                        existing.copy(
+                            status = remote.status,
+                            driverId = remote.assignedDriverId,
+                            driverName = remote.assignedDriverName,
+                            truckPlate = remote.assignedVehicleReg,
+                            cargoTitle = remote.goodsType,
+                            weightTons = remote.weightTons,
+                            receiverPhone = remote.recipientPhone.orEmpty(),
+                            totalDistanceKm = remote.distanceKm.toInt(),
+                            updatedAt = System.currentTimeMillis(),
                         )
-                    }
+                    )
                 }
+            } else {
+                val originHub = KeralaHubs.findByName(remote.origin)
+                val destHub = KeralaHubs.findByName(remote.destination)
+                dao.upsertShipment(
+                    ShipmentEntity(
+                        id = remote.id,
+                        code = remote.id.takeLast(4),
+                        originCity = originHub.name,
+                        originCode = originHub.code,
+                        originLat = originHub.lat,
+                        originLng = originHub.lng,
+                        destCity = destHub.name,
+                        destCode = destHub.code,
+                        destLat = destHub.lat,
+                        destLng = destHub.lng,
+                        cargoTitle = remote.goodsType,
+                        weightTons = remote.weightTons,
+                        receiverName = "",
+                        receiverPhone = remote.recipientPhone.orEmpty(),
+                        notes = "",
+                        driverId = remote.assignedDriverId,
+                        driverName = remote.assignedDriverName,
+                        truckPlate = remote.assignedVehicleReg,
+                        status = remote.status,
+                        progress = when (remote.status) {
+                            "delivered" -> 1.0f
+                            "in_transit", "transit", "reached_drop" -> 0.5f
+                            else -> 0.0f
+                        },
+                        totalDistanceKm = remote.distanceKm.toInt(),
+                        allowanceAmount = 0,
+                        isPaid = false,
+                        otp = "",
+                        syncPending = false,
+                    )
+                )
             }
         }
     }
@@ -683,26 +667,31 @@ class SmartFleetRepository(
             return@withContext SyncSummary(
                 mode = SyncBackendMode.OFFLINE_LOCAL,
                 syncedRecords = 0,
-                message = "Saved in local offline cache. Add NEXTJS_API_URL or SUPABASE_URL in AI Studio Secrets to sync live.",
+                message = "Changes remain saved locally and are pending authenticated server sync.",
+            )
+        }
+        if (authTokenProvider().isNullOrBlank()) {
+            return@withContext SyncSummary(
+                mode = SyncBackendMode.EDGE_API,
+                syncedRecords = 0,
+                message = "Sign in to sync pending changes with the fleet API.",
             )
         }
         var synced = 0
         for (shipment in dao.getPendingSyncShipments()) {
-            if (pushShipmentToRemote(shipment)) {
-                dao.updateShipment(shipment.copy(syncPending = false))
-                synced++
-            }
+            pushShipmentToRemote(shipment)
+            dao.updateShipment(shipment.copy(syncPending = false))
+            synced++
         }
         for (pod in dao.getPendingSyncPods()) {
-            if (pushPodRemote(pod)) {
-                dao.upsertPodRecord(pod.copy(syncPending = false))
-                synced++
-            }
+            pushPodRemote(pod)
+            dao.upsertPodRecord(pod.copy(syncPending = false))
+            synced++
         }
         val telemetry = dao.getPendingTelemetry()
         val syncedIds = mutableListOf<Long>()
         for (item in telemetry) {
-            val ok = pushTelemetryRemote(
+            pushTelemetryRemote(
                 RemoteLocationPingPayload(
                     shipmentId = item.shipmentId,
                     lat = item.latitude,
@@ -711,24 +700,22 @@ class SmartFleetRepository(
                     bearing = item.heading,
                 ),
             )
-            if (ok) syncedIds.add(item.id)
+            syncedIds.add(item.id)
         }
         if (syncedIds.isNotEmpty()) {
             dao.markTelemetrySynced(syncedIds)
             synced += syncedIds.size
         }
 
-        pullRemoteUsers()
         pullRemoteShipments()
-        val label = "Supabase Live"
         SyncSummary(
             mode = backendMode,
             syncedRecords = synced,
-            message = "Synced $synced pending records with $label.",
+            message = "Synced $synced pending records with the authenticated fleet API.",
         )
     }
 
-    private fun ShipmentEntity.toRemoteDto() = RemoteShipmentDto(
+    private fun ShipmentEntity.toRemoteDto() = RemoteShipmentDraft(
         id = id,
         origin = "${originCity} (${originCode})",
         destination = "${destCity} (${destCode})",
@@ -739,193 +726,117 @@ class SmartFleetRepository(
         pickupAddress = "${originCity} Hub, Kerala",
         dropAddress = "${destCity} Hub, Kerala",
         assignedDriverId = driverId,
-        assignedDriverName = driverName,
-        assignedDriverPhone = null,
         assignedVehicleReg = truckPlate,
-        currentMilestone = status,
+        recipientPhone = receiverPhone.takeIf(String::isNotBlank),
     )
 
-    private suspend fun pushShipmentToRemote(shipment: ShipmentEntity): Boolean = runCatching {
-        val dto = shipment.toRemoteDto()
-        when (backendMode) {
-            SyncBackendMode.SUPABASE_DIRECT -> {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.upsertShipment(key, "Bearer $key", shipment = dto)?.isSuccessful == true
-            }
-            SyncBackendMode.OFFLINE_LOCAL -> false
-        }
-    }.getOrDefault(false)
+    private suspend fun pushShipmentToRemote(shipment: ShipmentEntity) {
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.createShipment(shipment.toRemoteDto())
+        if (!response.isSuccessful) throw IOException("Shipment sync failed (${response.code()}).")
+    }
 
-    private suspend fun patchShipmentStatusRemote(shipment: ShipmentEntity): Boolean = runCatching {
-        val patch = RemoteShipmentStatusPatch(
-            status = shipment.status,
-            currentMilestone = shipment.status,
-        )
-        when (backendMode) {
-            SyncBackendMode.SUPABASE_DIRECT -> {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.patchShipmentStatus(key, "Bearer $key", "eq.${shipment.id}", patch)?.isSuccessful == true
+    private suspend fun patchShipmentStatusRemote(shipment: ShipmentEntity, reason: String? = null) {
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = if (shipment.status == "cancelled") {
+            api.cancelShipment(
+                shipment.id,
+                RemoteCancelShipmentRequest(reason?.takeIf(String::isNotBlank) ?: "Cancelled by dispatch"),
+            )
+        } else {
+            val milestone = when (shipment.status) {
+                "loading" -> "loaded"
+                "arriving" -> "reached_drop"
+                "declined" -> "rejected"
+                else -> shipment.status
             }
-            SyncBackendMode.OFFLINE_LOCAL -> false
+            api.updateMilestone(shipment.id, RemoteMilestoneRequest(milestone))
         }
-    }.getOrDefault(false)
+        if (!response.isSuccessful) throw IOException("Shipment status sync failed (${response.code()}).")
+    }
 
-    private suspend fun pushPodRemote(pod: PodRecordEntity): Boolean = runCatching {
-        val payload = RemotePodPayload(
+    private suspend fun pushPodRemote(pod: PodRecordEntity) {
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.submitPod(RemotePodPayload(
             shipmentId = pod.shipmentId,
             receiverName = pod.recipientName,
-            receiverOtp = pod.otpCode,
+            otp = pod.otpCode,
             signatureUrl = pod.signatureSvg,
-        )
-        when (backendMode) {
-            SyncBackendMode.SUPABASE_DIRECT -> {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.insertPod(key, "Bearer $key", payload = payload)?.isSuccessful == true
-            }
-            SyncBackendMode.OFFLINE_LOCAL -> false
-        }
-    }.getOrDefault(false)
+        ))
+        if (!response.isSuccessful) throw IOException("Proof-of-delivery sync failed (${response.code()}).")
+    }
 
-    private suspend fun pushTelemetryRemote(payload: RemoteLocationPingPayload): Boolean = runCatching {
-        when (backendMode) {
-            SyncBackendMode.SUPABASE_DIRECT -> {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.insertLocationPing(key, "Bearer $key", payload)?.isSuccessful == true
-            }
-            SyncBackendMode.OFFLINE_LOCAL -> false
-        }
-    }.getOrDefault(false)
+    private suspend fun pushTelemetryRemote(payload: RemoteLocationPingPayload) {
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.insertLocationPing(payload)
+        if (!response.isSuccessful) throw IOException("Location sync failed (${response.code()}).")
+    }
 
-    private suspend fun pushAlertRemote(payload: RemoteNotificationPayload): Boolean = runCatching {
-        when (backendMode) {
-            SyncBackendMode.SUPABASE_DIRECT -> {
-                val key = BuildConfig.SUPABASE_ANON_KEY
-                supabaseApi?.insertNotification(key, "Bearer $key", payload)?.isSuccessful == true
-            }
-            SyncBackendMode.OFFLINE_LOCAL -> false
-        }
-    }.getOrDefault(false)
+    private suspend fun pushSosRemote(shipmentId: String?, lat: Double?, lng: Double?) {
+        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val response = api.sendSos(RemoteSosPayload(shipmentId, lat, lng))
+        if (!response.isSuccessful) throw IOException("SOS alert sync failed (${response.code()}).")
+    }
 
     suspend fun getShipmentById(shipmentId: String): ShipmentEntity? = withContext(Dispatchers.IO) {
         dao.getShipmentById(shipmentId)
     }
 
     suspend fun pollRemoteNotifications(userId: String, role: String): List<com.example.data.remote.RemoteNotificationDto> = withContext(Dispatchers.IO) {
-        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext emptyList<com.example.data.remote.RemoteNotificationDto>()
-        val result = mutableListOf<com.example.data.remote.RemoteNotificationDto>()
-        runCatching {
-            val key = BuildConfig.SUPABASE_ANON_KEY
-            val resp = supabaseApi.fetchUnreadNotifications(key, "Bearer $key")
-            if (resp.isSuccessful) {
-                val list = resp.body().orEmpty()
-                for (notif in list) {
-                    val isForMe = (notif.userId != null && notif.userId == userId) ||
-                                  (notif.targetRole != null && notif.targetRole.equals(role, ignoreCase = true)) ||
-                                  (role == "admin" && (notif.type == "milestone" || notif.type == "sos")) ||
-                                  (role == "driver" && notif.type == "dispatch")
-                    if (isForMe) {
-                        result.add(notif)
-                        notif.id?.let { nid ->
-                            supabaseApi.markNotificationRead(
-                                apiKey = key,
-                                bearer = "Bearer $key",
-                                idFilter = "eq.$nid",
-                                patch = mapOf("read" to true),
-                            )
-                        }
-                    }
+        if (authTokenProvider().isNullOrBlank()) return@withContext emptyList()
+        val api = edgeApi ?: return@withContext emptyList()
+        val response = api.fetchUnreadNotifications()
+        if (!response.isSuccessful) throw IOException("Notification sync failed (${response.code()}).")
+        val notifications = response.body().orEmpty().filter { it.userId == userId }
+        for (notification in notifications) {
+            notification.id?.let { id ->
+                val markReadResponse = api.markNotificationRead(id)
+                if (!markReadResponse.isSuccessful) {
+                    throw IOException("Unable to mark notification as read (${markReadResponse.code()}).")
                 }
             }
         }
-        result
+        notifications
     }
 
-    suspend fun pullRemoteUsers(authToken: String? = null): Unit = withContext(Dispatchers.IO) {
-        val edgeApi = RemoteClientFactory.createEdgeApi()
-        if (edgeApi != null && !authToken.isNullOrBlank()) {
-            runCatching {
-                val resp = edgeApi.getAllDrivers("Bearer $authToken")
-                if (resp.isSuccessful) {
-                    val drivers = resp.body().orEmpty()
-                    for (d in drivers) {
-                        val mappedStatus = when (d.status.lowercase()) {
-                            "pending_verification", "pending" -> "pending"
-                            "suspended", "blocked", "inactive" -> "blocked"
-                            "active", "approved" -> "available"
-                            else -> d.status
-                        }
-                        val existing = dao.getUserById(d.userId)
-                        if (existing != null) {
-                            dao.updateUser(
-                                existing.copy(
-                                    name = d.name,
-                                    phone = d.phone,
-                                    vehiclePlate = d.vehiclePlate ?: existing.vehiclePlate,
-                                    licenseNumber = d.licenseNo ?: existing.licenseNumber,
-                                    status = mappedStatus,
-                                )
-                            )
-                        } else {
-                            dao.upsertUser(
-                                UserEntity(
-                                    id = d.userId,
-                                    role = "driver",
-                                    name = d.name,
-                                    phone = d.phone,
-                                    pinHash = "123456",
-                                    vehiclePlate = d.vehiclePlate.orEmpty(),
-                                    licenseNumber = d.licenseNo.orEmpty(),
-                                    status = mappedStatus,
-                                    online = mappedStatus == "available",
-                                )
-                            )
-                        }
-                    }
-                }
+    suspend fun pullRemoteUsers(role: String? = null): Unit = withContext(Dispatchers.IO) {
+        if (role != "admin" && role != "super_admin" && role != "dispatcher") return@withContext
+        if (authTokenProvider().isNullOrBlank()) return@withContext
+        val api = edgeApi ?: return@withContext
+        val response = api.getAllDrivers()
+        if (!response.isSuccessful) throw IOException("Driver sync failed (${response.code()}).")
+        for (driver in response.body().orEmpty()) {
+            val mappedStatus = when (driver.status.lowercase()) {
+                "pending_verification", "pending" -> "pending"
+                "suspended", "blocked", "inactive" -> "blocked"
+                "active", "approved" -> "available"
+                else -> driver.status
             }
-        }
-        if (backendMode != SyncBackendMode.SUPABASE_DIRECT || supabaseApi == null) return@withContext
-        runCatching {
-            val key = BuildConfig.SUPABASE_ANON_KEY
-            val resp = supabaseApi.fetchUsers(key, "Bearer $key")
-            if (resp.isSuccessful) {
-                val list = resp.body().orEmpty()
-                for (u in list) {
-                    val existing = dao.getUserById(u.id)
-                    val mappedStatus = when (u.status.lowercase()) {
-                        "pending_verification", "pending" -> "pending"
-                        "suspended", "blocked" -> "blocked"
-                        "active", "approved" -> "available"
-                        else -> u.status
-                    }
-                    if (existing != null) {
-                        dao.updateUser(
-                            existing.copy(
-                                name = u.name,
-                                phone = u.phone,
-                                email = u.email,
-                                vehiclePlate = u.plate ?: existing.vehiclePlate,
-                                licenseNumber = u.license ?: existing.licenseNumber,
-                                status = mappedStatus,
-                            )
-                        )
-                    } else {
-                        dao.upsertUser(
-                            UserEntity(
-                                id = u.id,
-                                role = if (u.role == "super_admin" || u.role == "dispatcher") "admin" else u.role,
-                                name = u.name,
-                                phone = u.phone,
-                                email = u.email,
-                                pinHash = "123456",
-                                vehiclePlate = u.plate.orEmpty(),
-                                licenseNumber = u.license.orEmpty(),
-                                status = mappedStatus,
-                                online = true,
-                            )
-                        )
-                    }
-                }
+            val existing = dao.getUserById(driver.userId)
+            if (existing != null) {
+                dao.updateUser(
+                    existing.copy(
+                        name = driver.name,
+                        phone = driver.phone,
+                        vehiclePlate = driver.vehiclePlate ?: existing.vehiclePlate,
+                        licenseNumber = driver.licenseNo ?: existing.licenseNumber,
+                        status = mappedStatus,
+                    )
+                )
+            } else {
+                dao.upsertUser(
+                    UserEntity(
+                        id = driver.userId,
+                        role = "driver",
+                        name = driver.name,
+                        phone = driver.phone,
+                        pinHash = "",
+                        vehiclePlate = driver.vehiclePlate.orEmpty(),
+                        licenseNumber = driver.licenseNo.orEmpty(),
+                        status = mappedStatus,
+                        online = mappedStatus == "available",
+                    )
+                )
             }
         }
     }

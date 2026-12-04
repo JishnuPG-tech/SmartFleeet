@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 class VerifyOtpRequest(BaseModel):
     otp: str = Field(..., min_length=4, max_length=6, description="4-digit handover OTP")
+    recipient_phone: Optional[str] = Field(default=None, description="Must match the trip's registered recipient")
 
     @model_validator(mode="before")
     @classmethod
@@ -22,7 +23,6 @@ class PodOut(BaseModel):
 
     id: str
     trip_id: str
-    otp_code: str
     otp_verified_at: datetime
     photo_url: str
     signature_svg: str

@@ -4,17 +4,32 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.truck import Truck
+from app.models.user import User
 from app.schemas.truck import TruckCreate, TruckUpdate, TruckOut
+from app.services.auth_service import get_current_user, require_roles
+from app.services.authorization import ADMIN_ROLES
 
 router = APIRouter(prefix="/trucks", tags=["Trucks (Fleet Inventory)"])
 
 @router.get("", response_model=List[TruckOut])
-async def list_trucks(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Truck).order_by(Truck.plate))
+async def list_trucks(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Truck)
+    if user.role not in ADMIN_ROLES:
+        if user.role != "driver":
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        query = query.filter(Truck.assigned_driver_id == user.id)
+    result = await db.execute(query.order_by(Truck.plate))
     return result.scalars().all()
 
 @router.post("", response_model=TruckOut)
-async def create_truck(req: TruckCreate, db: AsyncSession = Depends(get_db)):
+async def create_truck(
+    req: TruckCreate,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin")),
+    db: AsyncSession = Depends(get_db),
+):
     existing = await db.execute(select(Truck).filter(Truck.plate == req.plate.strip()))
     if existing.scalars().first():
         raise HTTPException(status_code=400, detail=f"Truck with plate '{req.plate}' already exists")
@@ -32,15 +47,28 @@ async def create_truck(req: TruckCreate, db: AsyncSession = Depends(get_db)):
     return truck
 
 @router.get("/{plate}", response_model=TruckOut)
-async def get_truck(plate: str, db: AsyncSession = Depends(get_db)):
+async def get_truck(
+    plate: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Truck).filter(Truck.plate == plate.strip()))
     truck = result.scalars().first()
     if not truck:
         raise HTTPException(status_code=404, detail=f"Truck '{plate}' not found")
+    if user.role not in ADMIN_ROLES and (
+        user.role != "driver" or truck.assigned_driver_id != user.id
+    ):
+        raise HTTPException(status_code=403, detail="Cannot access this truck")
     return truck
 
 @router.patch("/{plate}", response_model=TruckOut)
-async def update_truck(plate: str, req: TruckUpdate, db: AsyncSession = Depends(get_db)):
+async def update_truck(
+    plate: str,
+    req: TruckUpdate,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Truck).filter(Truck.plate == plate.strip()))
     truck = result.scalars().first()
     if not truck:

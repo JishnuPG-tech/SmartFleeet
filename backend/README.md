@@ -23,6 +23,10 @@ Production-grade, resilient, zero-dependency compatible Node.js Express backend 
 └── README.md                 # Complete API documentation & schema guide
 ```
 
+`generate_backend.py` is intentionally disabled: the legacy generator overwrote
+backend files with insecure defaults. Treat the version-controlled `app/` source
+and reviewed migrations as authoritative.
+
 ---
 
 ## 2. API Endpoints Specification
@@ -33,7 +37,7 @@ Production-grade, resilient, zero-dependency compatible Node.js Express backend 
   ```json
   {
     "phone": "9876543210",
-    "pin": "1234"
+    "pin": "<provisioned credential>"
   }
   ```
 - **Response (200 OK):**

@@ -9,6 +9,7 @@ from app.models.driver import Driver
 from app.models.user import User
 from app.schemas.earnings import EarningsSummaryOut
 from app.services.auth_service import get_current_user
+from app.services.auth_service import require_roles
 
 router = APIRouter(prefix="/earnings", tags=["Bata Allowance & Settlements"])
 
@@ -41,7 +42,11 @@ async def get_driver_earnings_summary(
     )
 
 @router.patch("/trips/{id}/settle")
-async def settle_trip_allowance(id: str, db: AsyncSession = Depends(get_db)):
+async def settle_trip_allowance(
+    id: str,
+    user: User = Depends(require_roles("admin", "dispatcher", "super_admin")),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Trip).filter(Trip.id == id.strip()))
     trip = result.scalars().first()
     if not trip:

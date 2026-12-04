@@ -11,6 +11,8 @@ from sqlalchemy.future import select
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.config import FleetConfig
+from app.models.user import User
+from app.services.auth_service import require_roles
 
 router = APIRouter(prefix="/app", tags=["In-App Enterprise Auto-Updater"])
 
@@ -115,6 +117,7 @@ async def publish_update(
     release_notes_raw: str = Form(..., description="Release notes separated by newlines or semicolons"),
     apk_file: Optional[UploadFile] = File(None, description="APK binary file"),
     external_download_url: Optional[str] = Form(None, description="Direct download URL if not uploading file"),
+    user: User = Depends(require_roles("admin", "super_admin")),
     db: AsyncSession = Depends(get_db)
 ):
     cfg = await _get_or_create_update_config(db)

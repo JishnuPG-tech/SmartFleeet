@@ -1,0 +1,246 @@
+{
+  "skills": {
+    "android-data-layer": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "df50dbc6320dc89dc5c7bacbfee04458942cece0634bafe3d7be1ec4096602ae",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-data-layer/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-debugging": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "12cb21419a0739adfabc5b58e4223beebe9076d3967667f23cd5beba6a327a81",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-debugging/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-dev": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "daa90a6d058d3d2eae036cd013518ed473f1164cbda6deeaaae98b38c2a3fd11",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-dev/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-development": {
+      "commit": "edfca5e36ceb7532708c28fd2fd5215a9f01d105",
+      "computedHash": "3e4687d371196361f8f1d2569b724fe33dcc7c19c84b8998780929934a3a76d0",
+      "installMode": "copy",
+      "ref": "edfca5e36ceb7532708c28fd2fd5215a9f01d105",
+      "skillPath": "SKILL.md",
+      "source": "dpconde/claude-android-skill",
+      "sourceType": "github"
+    },
+    "android-gradle-logic": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "c771149667a5fb5d479201ce240795c0530b55dded71204b8c32fd17bf4c3f99",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-gradle-logic/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-retrofit": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "3f002d5830e3e1f7a6b3a41ac5a54f3befcb7c43df35790c1acd8f8d9af26c0d",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-retrofit/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-reverse-engineering": {
+      "commit": "0c7cf89830993df7dfc178498f69952262808bea",
+      "computedHash": "cf0eb07e5303278776ddcd57b2cd7225dadb158e648c1121e58745a97c986fac",
+      "installMode": "copy",
+      "ref": "0c7cf89830993df7dfc178498f69952262808bea",
+      "skillPath": "plugins/android-reverse-engineering/skills/android-reverse-engineering/SKILL.md",
+      "source": "SimoneAvogadro/android-reverse-engineering-skill",
+      "sourceType": "github"
+    },
+    "android-source-search": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "76643a8d0a048506b96d770c4afed625f4bf50f2856c4dab08d647f20c45f281",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-source-search/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-testing": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "9d23488eb172c5fef5fdfaf3a4121e8f2cc1d72d9439e4cf711a721448659094",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-testing/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "android-ux": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "efb368dd4c562a12469f11dc7fbf91d37ead49917010cffc768fecdd82fe8675",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/android-ux/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "claude-android-ninja": {
+      "commit": "5d40f862493a5e43daffa2cfaf5619a013b8f114",
+      "computedHash": "fc9cbce3fae56565c0d3545f560982ea3066e7245a3926bb78cb4fd5cbff5b87",
+      "installMode": "copy",
+      "ref": "5d40f862493a5e43daffa2cfaf5619a013b8f114",
+      "skillPath": "SKILL.md",
+      "source": "Drjacky/claude-android-ninja",
+      "sourceType": "github"
+    },
+    "coil-compose": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "4ed19e514a9d4e94fac443025cfc2948a89c97c73ef3628a3097eb28dfc85dce",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/coil-compose/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "compose": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "80761797a12ac0fb95b7978e71b8afc0b35843f2dde818de2aaf37a276baf757",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/compose/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "datastore": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "46bf46782f5dc957dbf5cef7bf15737227a15f21f07f7bc7ab674d3822b6290b",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/datastore/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "gradle-build-performance": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "2d83bf33a36c8736dcd5960e077f5cce59665ca1df6420f74c4c55eaeb618136",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/gradle-build-performance/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "kmp-boundaries": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "e8019b7696e0f2d7103ad4ba375d383609ffe81d46b660770313e236180da22f",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/kmp-boundaries/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "kmp-ktor": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "9d71942d811ea9c5412b6e2bcb34faf2ab68572a10b1798bca506a706f532c52",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/kmp-ktor/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "koin": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "cf70f1de8a87b97872dcba9f49bd7fbc4bb162a4eb09b451c833b04e9998bdc6",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/koin/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "kotlin-coroutines": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "7715a899c6b8bd50254b66d1bb8dd55a5919956a81720fea283d9364e39b1284",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/kotlin-coroutines/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "kotlin-flows": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "d6a5afe29e806b6c963268a13a73a8778f282581079110dfc7d9a65c9606400b",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/kotlin-flows/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "mobile-app-ui-design": {
+      "commit": "0ad61f025fc647417d4b8fb0ca786cb493c5156a",
+      "computedHash": "a7f5257845f24d24195d41dd2be378dc30843e5a50536ad0e96ebd2c65021341",
+      "installMode": "copy",
+      "ref": "0ad61f025fc647417d4b8fb0ca786cb493c5156a",
+      "skillPath": "SKILL.md",
+      "source": "ceorkm/mobile-app-ui-design",
+      "sourceType": "github"
+    },
+    "modularization": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "8b1c1e45206a1c94eccbc25d12840b5826ebc32211ba8641bc524c181a06da2e",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/modularization/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "nodejs-backend-patterns": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "e478380e9c9d245d0c4caf6574d00934aca71fc62101e571262cdd26f958f4f1",
+      "installMode": "copy",
+      "ref": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "skillPath": "plugins/javascript-typescript/skills/nodejs-backend-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "nodejs-best-practices": {
+      "commit": "9e05ce648f142a2231fa2f616bb0928f535e0fd7",
+      "computedHash": "52eb0299a742be2f2db6a245a31fb3f3b3cfcfa8adf033b909d389bd1a803d7f",
+      "skillPath": "skills/nodejs-best-practices/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "paging": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "aa3d4cc85b4e6e23af17ae3dbe434948b36f473c7868dd8402b843e184d1c723",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/paging/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "pdf-annotations": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "39017eeb548eb8b8f232d796618fd25f86a5c914c7d912955f3d2d026e3c2c05",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/pdf-annotations/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    },
+    "rxjava-migration": {
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "computedHash": "4b6d483a3c623024fc3c881d1673e019a086646cbd18e44121a3448d415c6e11",
+      "installMode": "copy",
+      "ref": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "skillPath": "plugins/android-skills/skills/rxjava-migration/SKILL.md",
+      "source": "rcosteira79/android-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

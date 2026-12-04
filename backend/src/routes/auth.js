@@ -1,6 +1,6 @@
 const { createToken, verifyPin } = require("../auth");
 const store = require("../store");
-const { authLimiter, getClientIp, safeCompare, sanitizeInput, recordAuditEvent } = require("../security");
+const { authLimiter, getClientIp, sanitizeInput, recordAuditEvent } = require("../security");
 
 function authRoutes(router) {
   /**
@@ -50,10 +50,7 @@ function authRoutes(router) {
         });
       }
 
-      // Timing-safe secret verification
-      const isPlainMatch = safeCompare(secret, user.pin_hash || "");
-      const isBcryptMatch = verifyPin ? verifyPin(secret, user.pin_hash || "") : false;
-      const isValid = isPlainMatch || isBcryptMatch;
+      const isValid = verifyPin(secret, user.pin_hash || "");
 
       if (!isValid) {
         recordAuditEvent({ action: "LOGIN_FAILED", actor: cred, ip, status: "INVALID_SECRET" });

@@ -5,6 +5,7 @@ from sqlalchemy.future import select
 
 from app.core.database import get_db
 from app.models.config import FleetConfig
+from app.services.auth_service import require_roles
 from app.services.websocket_manager import manager
 from app.schemas.config import (
     FleetMetadataResponse,
@@ -104,7 +105,10 @@ async def get_app_config(db: AsyncSession = Depends(get_db)):
     data["updated_at"] = cfg.updated_at.isoformat() if cfg.updated_at else None
     return data
 
-@router.put("/app")
+@router.put(
+    "/app",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def update_app_config(payload: Dict[str, Any], db: AsyncSession = Depends(get_db)):
     """Admin-only OTA update of complete app config with real-time WebSocket broadcast."""
     cfg = await _get_or_create_config(db)
@@ -136,7 +140,11 @@ async def get_metadata(db: AsyncSession = Depends(get_db)):
     data["version"] = cfg.version
     return data
 
-@router.put("/metadata", response_model=FleetMetadataResponse)
+@router.put(
+    "/metadata",
+    response_model=FleetMetadataResponse,
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def update_metadata(payload: Dict[str, Any], db: AsyncSession = Depends(get_db)):
     """Update full fleet metadata configuration."""
     cfg = await _get_or_create_config(db)
@@ -161,7 +169,10 @@ async def _broadcast_config(cfg: FleetConfig):
     })
 
 # CARGO OPERATIONS
-@router.post("/cargo")
+@router.post(
+    "/cargo",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def add_cargo(payload: CargoAddRequest, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -176,7 +187,10 @@ async def add_cargo(payload: CargoAddRequest, db: AsyncSession = Depends(get_db)
         await _broadcast_config(cfg)
     return {"ok": True, "cargos": data["cargos"], "version": cfg.version}
 
-@router.delete("/cargo/{cargo_name}")
+@router.delete(
+    "/cargo/{cargo_name}",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def delete_cargo(cargo_name: str, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -190,7 +204,10 @@ async def delete_cargo(cargo_name: str, db: AsyncSession = Depends(get_db)):
     return {"ok": True, "cargos": data["cargos"], "version": cfg.version}
 
 # WEIGHT OPERATIONS
-@router.post("/weight")
+@router.post(
+    "/weight",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def add_weight(payload: WeightAddRequest, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -206,7 +223,10 @@ async def add_weight(payload: WeightAddRequest, db: AsyncSession = Depends(get_d
     await _broadcast_config(cfg)
     return {"ok": True, "weights": data["weights"], "version": cfg.version}
 
-@router.delete("/weight/{val}")
+@router.delete(
+    "/weight/{val}",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def delete_weight(val: float, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -220,7 +240,10 @@ async def delete_weight(val: float, db: AsyncSession = Depends(get_db)):
     return {"ok": True, "weights": data["weights"], "version": cfg.version}
 
 # HUB OPERATIONS
-@router.post("/hub")
+@router.post(
+    "/hub",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def add_hub(payload: HubAddRequest, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -235,7 +258,10 @@ async def add_hub(payload: HubAddRequest, db: AsyncSession = Depends(get_db)):
     await _broadcast_config(cfg)
     return {"ok": True, "hubs": data["hubs"], "version": cfg.version}
 
-@router.delete("/hub/{code}")
+@router.delete(
+    "/hub/{code}",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def delete_hub(code: str, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -249,7 +275,10 @@ async def delete_hub(code: str, db: AsyncSession = Depends(get_db)):
     return {"ok": True, "hubs": data["hubs"], "version": cfg.version}
 
 # BROADCAST / NOTICE OPERATIONS
-@router.post("/broadcast")
+@router.post(
+    "/broadcast",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def post_broadcast(payload: BroadcastRequest, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -266,7 +295,10 @@ async def post_broadcast(payload: BroadcastRequest, db: AsyncSession = Depends(g
     await _broadcast_config(cfg)
     return {"ok": True, "notice_banner": data["notice_banner"], "version": cfg.version}
 
-@router.delete("/broadcast")
+@router.delete(
+    "/broadcast",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def clear_broadcast(db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)
@@ -279,7 +311,10 @@ async def clear_broadcast(db: AsyncSession = Depends(get_db)):
     return {"ok": True, "notice_banner": None, "version": cfg.version}
 
 # ALLOWANCE
-@router.post("/allowance")
+@router.post(
+    "/allowance",
+    dependencies=[Depends(require_roles("admin", "dispatcher", "super_admin"))],
+)
 async def set_default_allowance(amount: int, db: AsyncSession = Depends(get_db)):
     cfg = await _get_or_create_config(db)
     data = dict(cfg.data)

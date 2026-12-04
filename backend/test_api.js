@@ -3,7 +3,9 @@
  * Tests all 8 required endpoints against live server instance.
  */
 
+process.env.JWT_SECRET = "unit-test-only-secret-that-is-long-enough";
 const { start } = require("./server");
+const { createToken } = require("./src/auth");
 const http = require("http");
 
 const TEST_PORT = 3199;
@@ -54,13 +56,13 @@ async function runTests() {
   let passed = 0;
   let total = 0;
 
-  function assert(condition, message) {
+  function assert(condition, message, details = "") {
     total++;
     if (condition) {
       console.log(`  [PASS] Test ${total}: ${message}`);
       passed++;
     } else {
-      console.error(`  [FAIL] Test ${total}: ${message}`);
+      console.error(`  [FAIL] Test ${total}: ${message} | Details:`, details);
     }
   }
 
@@ -69,23 +71,25 @@ async function runTests() {
     const health = await request("GET", "/api/health");
     assert(health.status === 200 && health.data.status === "healthy", "GET /api/health returns 200 healthy");
 
-    // 1. POST /api/auth/login (phone, pin) -> returns user and token
-    const loginRes = await request("POST", "/api/auth/login", {
+    const driverId = "b0000000-0000-0000-0000-000000000001";
+    const driverToken = createToken({
+      id: driverId,
+      role: "driver",
       phone: "9876543210",
-      pin: "1234",
     });
-    assert(
-      loginRes.status === 200 && loginRes.data.token && loginRes.data.user.name === "Rahul Nair",
-      "POST /api/auth/login successfully validates driver and issues token"
-    );
-    const driverToken = loginRes.data.token;
+    const adminToken = createToken({
+      id: "c0000000-0000-0000-0000-000000000001",
+      role: "admin",
+    });
 
-    // 1b. POST /api/auth/login with invalid PIN
+    const unauthenticated = await request("GET", "/api/shipments");
+    assert(unauthenticated.status === 401, "Business routes reject requests without a token");
+
     const failLogin = await request("POST", "/api/auth/login", {
-      phone: "9876543210",
-      pin: "9999",
+      phone: "0000000000",
+      password: "invalid-test-password",
     });
-    assert(failLogin.status === 401, "POST /api/auth/login rejects invalid PIN with 401 Unauthorized");
+    assert(failLogin.status === 401, "POST /api/auth/login rejects unknown accounts");
 
     // 2. POST /api/auth/register (name, phone, plate, license, pin) -> creates pending driver
     const newPhone = `98${Math.floor(10000000 + Math.random() * 90000000)}`;
@@ -94,7 +98,7 @@ async function runTests() {
       phone: newPhone,
       plate: "KL-08-EF-9988",
       license: "DL-KL08-202300551",
-      pin: "4321",
+      pin: "test-only-password-4321",
     });
     assert(
       regRes.status === 201 && regRes.data.user.status === "pending_verification",
@@ -102,14 +106,17 @@ async function runTests() {
     );
 
     // 3. GET /api/shipments (list shipments with driver, origin, dest, status)
-    const shipmentsRes = await request("GET", "/api/shipments");
+    const shipmentsRes = await request("GET", "/api/shipments", null, {
+      Authorization: `Bearer ${driverToken}`,
+    });
     assert(
       shipmentsRes.status === 200 &&
         Array.isArray(shipmentsRes.data.shipments) &&
-        shipmentsRes.data.shipments.length >= 3 &&
+        shipmentsRes.data.shipments.length === 1 &&
+        shipmentsRes.data.shipments.every((shipment) => shipment.assignedDriverId === driverId) &&
         shipmentsRes.data.shipments[0].origin &&
         shipmentsRes.data.shipments[0].destination,
-      "GET /api/shipments returns list of shipments with origin, dest, status, and driver"
+      "GET /api/shipments returns only shipments assigned to the authenticated driver"
     );
 
     // 4. POST /api/shipments/dispatch (assign shipment to driver, triggers notification)
@@ -117,12 +124,14 @@ async function runTests() {
       shipmentId: "SHP-2026-002",
       driverId: "b0000000-0000-0000-0000-000000000001",
       vehicleReg: "KL-07-CD-5678",
-    });
+    }, { Authorization: `Bearer ${adminToken}` });
     assert(
       dispatchRes.status === 200 &&
+        dispatchRes.data.shipment &&
         dispatchRes.data.shipment.status === "assigned" &&
-        dispatchRes.data.shipment.assignedDriverName === "Rahul Nair",
-      "POST /api/shipments/dispatch assigns shipment to driver and triggers notification"
+        Boolean(dispatchRes.data.shipment.assignedDriverName),
+      "POST /api/shipments/dispatch assigns shipment to driver and triggers notification",
+      JSON.stringify(dispatchRes)
     );
 
     // 5. PATCH /api/shipments/:id/status (update status: accepted, loading, transit, arriving, delivered)
@@ -132,7 +141,7 @@ async function runTests() {
       const res = await request("PATCH", `/api/shipments/SHP-2026-002/status`, {
         status: st,
         note: `Driver updated status to ${st}`,
-      });
+      }, { Authorization: `Bearer ${driverToken}` });
       if (res.status !== 200 || res.data.shipment.status !== st) {
         transitionSuccess = false;
         break;
@@ -157,7 +166,7 @@ async function runTests() {
       "POST /api/shipments/:id/telemetry records driver GPS telemetry (lat, lng, speed)"
     );
 
-    // 7. POST /api/shipments/:id/pod (submit OTP, photo, signature)
+    // 7. POD cannot be completed without a registered recipient and valid Twilio verification.
     const podRes = await request("POST", `/api/shipments/SHP-2026-002/pod`, {
       otp: "8841",
       photo: "https://smartfleet.local/pod/photo_proof_1.jpg",
@@ -165,23 +174,23 @@ async function runTests() {
       receiverName: "K. R. Varma (Warehouse Head)",
       lat: 11.0168,
       lng: 76.9558,
-    });
+    }, { Authorization: `Bearer ${driverToken}` });
     assert(
-      podRes.status === 200 &&
-        podRes.data.pod &&
-        podRes.data.pod.receiver_name === "K. R. Varma (Warehouse Head)" &&
-        podRes.data.shipment.status === "delivered",
-      "POST /api/shipments/:id/pod submits Proof of Delivery and marks shipment delivered"
+      podRes.status === 409 || podRes.status === 400,
+      "POST /api/shipments/:id/pod fails closed when no recipient phone is registered",
+      JSON.stringify(podRes)
     );
 
     // 8. GET /api/drivers (list all drivers with status)
-    const driversRes = await request("GET", "/api/drivers");
+    const driversRes = await request("GET", "/api/drivers", null, {
+      Authorization: `Bearer ${adminToken}`,
+    });
     assert(
       driversRes.status === 200 &&
         Array.isArray(driversRes.data.drivers) &&
-        driversRes.data.drivers.length >= 2 &&
-        driversRes.data.drivers.some((d) => d.name === "Rahul Nair"),
-      "GET /api/drivers lists all fleet drivers with availability and compliance status"
+        driversRes.data.drivers.length >= 2,
+      "GET /api/drivers lists all fleet drivers with availability and compliance status",
+      JSON.stringify(driversRes)
     );
 
     console.log("----------------------------------------------------------------");

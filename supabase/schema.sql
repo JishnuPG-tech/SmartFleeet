@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS shipments (
     assigned_driver_name VARCHAR(255),
     assigned_driver_phone VARCHAR(20),
     assigned_vehicle_reg VARCHAR(50),
+    recipient_phone VARCHAR(20),
     current_milestone VARCHAR(50) NOT NULL DEFAULT 'created',
     is_offline_queued BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -119,6 +120,76 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 -- ------------------------------------------------------------------------------
+-- 7. Device Tokens Table (FCM Push Notifications)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS device_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    installation_id VARCHAR(128) NOT NULL,
+    token TEXT NOT NULL,
+    platform VARCHAR(20) NOT NULL DEFAULT 'android',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    revoked_at TIMESTAMPTZ,
+    UNIQUE (user_id, installation_id)
+);
+
+-- -------------------------------------------------------------------------------
+-- 8. Vehicles (Fleet Registry)
+-- -------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vehicles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    reg_no VARCHAR(50) NOT NULL UNIQUE,
+    type VARCHAR(50) NOT NULL,
+    capacity_kg INTEGER NOT NULL CHECK (capacity_kg > 0),
+    status VARCHAR(30) NOT NULL DEFAULT 'available',
+    default_driver_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    doc_expiry DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -------------------------------------------------------------------------------
+-- 9. App Releases (Admin release governance and client update checks)
+-- -------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_releases (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    flavor VARCHAR(20) NOT NULL CHECK (flavor IN ('direct', 'play')),
+    version_code INTEGER NOT NULL CHECK (version_code > 0),
+    version_name VARCHAR(50) NOT NULL,
+    min_supported_version_code INTEGER NOT NULL DEFAULT 1
+        CHECK (min_supported_version_code > 0),
+    apk_url TEXT NOT NULL CHECK (apk_url ~ '^https://'),
+    sha256_checksum CHAR(64) NOT NULL CHECK (sha256_checksum ~ '^[0-9a-fA-F]{64}$'),
+    file_size_bytes BIGINT NOT NULL CHECK (file_size_bytes > 0),
+    release_notes_en TEXT NOT NULL DEFAULT '',
+    release_notes_ml TEXT NOT NULL DEFAULT '',
+    rollout_percentage SMALLINT NOT NULL DEFAULT 100
+        CHECK (rollout_percentage BETWEEN 0 AND 100),
+    is_halted BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (flavor, version_code)
+);
+
+-- ------------------------------------------------------------------------------
+-- Enable RLS without client-facing policies. Trusted server functions use
+-- service_role; anon/authenticated clients must not access these tables.
+-- ------------------------------------------------------------------------------
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drivers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shipments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE location_pings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE proof_of_delivery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE device_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vehicles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_releases ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE users, drivers, shipments, location_pings,
+    proof_of_delivery, notifications, device_tokens FROM anon, authenticated;
+REVOKE ALL ON TABLE vehicles, app_releases FROM anon, authenticated;
+
+-- ------------------------------------------------------------------------------
 -- Indexes for High Performance Queries
 -- ------------------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
@@ -138,7 +209,7 @@ VALUES (
     'Fleet Control Dispatcher',
     '9999999999',
     'dispatcher@smartfleet.io',
-    '1234',
+    NULL,
     'active'
 ) ON CONFLICT (phone) DO NOTHING;
 
@@ -149,11 +220,15 @@ VALUES (
     'Rahul Nair',
     '9876543210',
     'rahul.driver@smartfleet.io',
-    '1234',
+    NULL,
     'active',
     'KL-07-CD-5678',
     'DL-KL07-202200192'
 ) ON CONFLICT (phone) DO NOTHING;
+UPDATE users
+SET pin_hash = NULL
+WHERE phone IN ('9999999999', '9876543210', '9876543211')
+  AND pin_hash IN ('1234', '5678');
 
 INSERT INTO drivers (user_id, name, phone, vehicle_plate, license_no, status, availability, current_lat, current_lng)
 VALUES (
@@ -175,7 +250,7 @@ VALUES (
     'Anand Kumar',
     '9876543211',
     'anand.driver@smartfleet.io',
-    '5678',
+    NULL,
     'active',
     'KL-01-AB-1234',
     'DL-KL01-202100881'
