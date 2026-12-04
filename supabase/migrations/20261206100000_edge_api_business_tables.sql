@@ -35,6 +35,7 @@ REVOKE ALL ON TABLE public.vehicles, public.app_releases FROM anon, authenticate
 GRANT ALL ON TABLE public.vehicles, public.app_releases TO service_role;
 
 CREATE INDEX IF NOT EXISTS idx_vehicles_status ON public.vehicles(status);
+ALTER TABLE public.app_releases ADD COLUMN IF NOT EXISTS is_halted BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_app_releases_latest
     ON public.app_releases(flavor, version_code DESC)
     WHERE is_halted = FALSE;
