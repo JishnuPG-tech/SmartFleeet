@@ -823,12 +823,12 @@ Deno.serve(async (req: Request) => {
         driver = data;
       }
       if (vehicleReg) {
-        const { data, error } = await supabase
+        const { data: existingVehicle } = await supabase
           .from("vehicles")
           .select("reg_no, status")
           .eq("reg_no", vehicleReg)
-          .single();
-        if (error || !data || data.status !== "available") {
+          .maybeSingle();
+        if (existingVehicle && existingVehicle.status !== "available") {
           return errorResponse("Selected vehicle is unavailable", 409);
         }
       }
