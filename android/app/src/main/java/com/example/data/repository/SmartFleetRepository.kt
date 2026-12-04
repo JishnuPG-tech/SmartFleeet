@@ -62,7 +62,7 @@ class SmartFleetRepository(
         pullRemoteShipments()
     }
 
-    suspend fun authenticate(identifierInput: String, passwordInput: String): UserEntity? = withContext(Dispatchers.IO) {
+    suspend fun authenticate(identifierInput: String, passwordInput: String, onToken: (String) -> Unit = {}): UserEntity? = withContext(Dispatchers.IO) {
         val cleanIdentifier = identifierInput.trim()
         val cleanPassword = passwordInput.trim()
         if (cleanIdentifier.isEmpty() || cleanPassword.isEmpty()) return@withContext null
@@ -82,6 +82,9 @@ class SmartFleetRepository(
             }.getOrNull()
 
             if (resp != null && resp.isSuccessful) {
+                resp.body()?.accessToken?.takeIf { it.isNotBlank() }?.let { token ->
+                    onToken(token)
+                }
                 val u = resp.body()?.user
                 if (u != null) {
                     val mapped = UserEntity(
@@ -122,6 +125,19 @@ class SmartFleetRepository(
         }
     }
 
+    suspend fun registerFcmToken(authToken: String, installId: String, fcmToken: String) = withContext(Dispatchers.IO) {
+        val edgeApi = RemoteClientFactory.createEdgeApi() ?: return@withContext
+        runCatching {
+            edgeApi.registerDeviceToken(
+                "Bearer $authToken",
+                com.example.data.remote.RemoteDeviceTokenRequest(
+                    installationId = installId,
+                    token = fcmToken,
+                )
+            )
+        }
+    }
+
     suspend fun checkAvailability(
         phone: String? = null,
         plate: String? = null,
@@ -152,25 +168,25 @@ class SmartFleetRepository(
     ): UserEntity = withContext(Dispatchers.IO) {
         val cleanPhone = phone.filter(Char::isDigit).takeLast(10)
         val edgeApi = RemoteClientFactory.createEdgeApi()
-        var resolvedUserId = "d_${System.currentTimeMillis()}"
-        if (edgeApi != null) {
-            val response = edgeApi.registerDriver(
-                com.example.data.remote.RemoteRegisterDriverRequest(
-                    fullName = name.trim(),
-                    phone = cleanPhone,
-                    password = password.trim(),
-                    vehicleReg = vehiclePlate.trim().uppercase(),
-                    licenceNo = licenseNumber.trim().uppercase(),
-                )
+            ?: throw IllegalStateException("Backend service unavailable. Check your internet connection.")
+        val response = edgeApi.registerDriver(
+            com.example.data.remote.RemoteRegisterDriverRequest(
+                fullName = name.trim(),
+                phone = cleanPhone,
+                password = password.trim(),
+                vehicleReg = vehiclePlate.trim().uppercase(),
+                licenceNo = licenseNumber.trim().uppercase(),
             )
-            if (!response.isSuccessful) {
-                val errBody = response.errorBody()?.string().orEmpty()
-                val msg = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(errBody)?.groupValues?.get(1)
-                    ?: "Registration failed (${response.code()})"
-                throw IllegalStateException(msg)
-            }
-            response.body()?.user?.id?.takeIf { it.isNotBlank() }?.let { resolvedUserId = it }
+        )
+        if (!response.isSuccessful) {
+            val errBody = response.errorBody()?.string().orEmpty()
+            val msg = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(errBody)?.groupValues?.get(1)
+                ?: "Registration failed (${response.code()})"
+            throw IllegalStateException(msg)
         }
+        val body = response.body()
+        val resolvedUserId = (body?.user?.id ?: body?.userId)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Server did not return a valid user ID.")
 
         val newUser = UserEntity(
             id = resolvedUserId,

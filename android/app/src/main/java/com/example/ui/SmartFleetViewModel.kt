@@ -175,9 +175,23 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun login(identifier: String, password: String, onResult: (UserEntity?) -> Unit) = viewModelScope.launch {
-        val user = repository.authenticate(identifier, password)
+        val user = repository.authenticate(identifier, password) { token ->
+            prefsRepository.setAuthToken(token)
+        }
         if (user != null) {
             prefsRepository.setLoggedInUserId(user.id)
+            prefsRepository.getAuthToken()?.let { token ->
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { fcmToken ->
+                        if (!fcmToken.isNullOrBlank()) {
+                            viewModelScope.launch {
+                                val installId = android.os.Build.MODEL + "_" + android.os.Build.ID
+                                repository.registerFcmToken(token, installId, fcmToken)
+                            }
+                        }
+                    }
+            }
+            repository.pullRemoteUsers(prefsRepository.getAuthToken())
         }
         onResult(user)
     }
@@ -208,16 +222,17 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
 
     fun logout() = viewModelScope.launch {
         stopGpsTracking()
+        prefsRepository.setAuthToken(null)
         prefsRepository.setLoggedInUserId(null)
     }
 
     fun syncRemoteDrivers() = viewModelScope.launch {
-        repository.pullRemoteUsers(null)
+        repository.pullRemoteUsers(prefsRepository.getAuthToken())
     }
 
     fun checkApprovalStatus(onStatus: (String) -> Unit) = viewModelScope.launch {
         val id = uiState.value.preferences.loggedInUserId ?: return@launch
-        repository.pullRemoteUsers(null)
+        repository.pullRemoteUsers(prefsRepository.getAuthToken())
         val fresh = repository.getUserById(id)
         onStatus(fresh?.status ?: "pending")
     }

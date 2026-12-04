@@ -208,6 +208,8 @@ data class RemoteUserDto(
 data class RemoteAuthResponse(
     val accessToken: String? = null,
     val user: RemoteUserDto? = null,
+    val userId: String? = null,
+    val status: String? = null,
     val error: Boolean? = null,
     val message: String? = null,
 )

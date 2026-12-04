@@ -73,6 +73,15 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.ONBOARDING_DONE] = true }
     }
 
+    fun setAuthToken(token: String?) {
+        val editor = context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE).edit()
+        if (token.isNullOrBlank()) editor.remove("jwt_token") else editor.putString("jwt_token", token)
+        editor.apply()
+    }
+
+    fun getAuthToken(): String? =
+        context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE).getString("jwt_token", null)
+
     suspend fun setLoggedInUserId(userId: String?) {
         context.dataStore.edit { prefs ->
             if (userId == null) {
