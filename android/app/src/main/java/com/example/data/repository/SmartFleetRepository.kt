@@ -95,7 +95,11 @@ class SmartFleetRepository(
                         hub = if (isEmail) "Cochin Marine Terminal Hub, Kochi" else "",
                         vehiclePlate = u.plate.orEmpty(),
                         licenseNumber = u.license.orEmpty(),
-                        status = "active",
+                        status = when (u.status?.lowercase()) {
+                            "pending_verification", "pending" -> "pending"
+                            "suspended", "blocked", "inactive" -> "blocked"
+                            else -> "active"
+                        },
                         online = true,
                     )
                     dao.upsertUser(mapped)
@@ -220,6 +224,23 @@ class SmartFleetRepository(
         }
         dao.getUserById(driverId)?.let { driver ->
             dao.updateUser(driver.copy(status = "available", online = true))
+        }
+    }
+
+    suspend fun rejectDriver(driverId: String) = withContext(Dispatchers.IO) {
+        val api = edgeApi
+        if (backendMode == SyncBackendMode.EDGE_API) {
+            if (authTokenProvider().isNullOrBlank()) {
+                throw IllegalStateException("Sign in as an administrator to reject drivers.")
+            }
+            val response = api?.rejectDriver(driverId)
+                ?: throw IllegalStateException("Fleet API is unavailable.")
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Driver rejection failed (${response.code()}).")
+            }
+        }
+        dao.getUserById(driverId)?.let { driver ->
+            dao.updateUser(driver.copy(status = "blocked", online = false))
         }
     }
 
@@ -800,11 +821,10 @@ class SmartFleetRepository(
     }
 
     suspend fun pullRemoteUsers(role: String? = null): Unit = withContext(Dispatchers.IO) {
-        if (role != "admin" && role != "super_admin" && role != "dispatcher") return@withContext
         if (authTokenProvider().isNullOrBlank()) return@withContext
         val api = edgeApi ?: return@withContext
-        val response = api.getAllDrivers()
-        if (!response.isSuccessful) throw IOException("Driver sync failed (${response.code()}).")
+        val response = runCatching { api.getAllDrivers() }.getOrNull() ?: return@withContext
+        if (!response.isSuccessful) return@withContext
         for (driver in response.body().orEmpty()) {
             val mappedStatus = when (driver.status.lowercase()) {
                 "pending_verification", "pending" -> "pending"
