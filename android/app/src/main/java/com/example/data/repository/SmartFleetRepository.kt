@@ -631,7 +631,14 @@ class SmartFleetRepository(
                 if (!existing.syncPending) {
                     dao.updateShipment(
                         existing.copy(
-                            status = remote.status,
+                            status = when (remote.status.lowercase()) {
+                            "loaded" -> "loading"
+                            "in_transit" -> "transit"
+                            "reached_drop" -> "arriving"
+                            "reached_pickup" -> "accepted"
+                            "rejected" -> "declined"
+                            else -> remote.status.lowercase()
+                        },
                             driverId = remote.assignedDriverId,
                             driverName = remote.assignedDriverName,
                             truckPlate = remote.assignedVehicleReg,
@@ -666,7 +673,14 @@ class SmartFleetRepository(
                         driverId = remote.assignedDriverId,
                         driverName = remote.assignedDriverName,
                         truckPlate = remote.assignedVehicleReg,
-                        status = remote.status,
+                        status = when (remote.status.lowercase()) {
+                            "loaded" -> "loading"
+                            "in_transit" -> "transit"
+                            "reached_drop" -> "arriving"
+                            "reached_pickup" -> "accepted"
+                            "rejected" -> "declined"
+                            else -> remote.status.lowercase()
+                        },
                         progress = when (remote.status) {
                             "delivered" -> 1.0f
                             "in_transit", "transit", "reached_drop" -> 0.5f

@@ -103,7 +103,18 @@ fun DriverTripsScreen(
     }
     val newJobs = remember(myShipments) { myShipments.filter { it.status == "assigned" } }
     val activeTrips = remember(myShipments) {
-        myShipments.filter { it.status in listOf("accepted", "loading", "transit", "arriving") }
+        myShipments.filter {
+            it.status in listOf(
+                "accepted",
+                "reached_pickup",
+                "loading",
+                "loaded",
+                "transit",
+                "in_transit",
+                "arriving",
+                "reached_drop",
+            )
+        }
     }
     val completedTrips = remember(myShipments) {
         myShipments.filter { it.status in listOf("delivered", "declined", "cancelled") }
