@@ -804,11 +804,11 @@ Deno.serve(async (req: Request) => {
       }
       if (!["created", "assigned"].includes(status)) return errorResponse("Invalid initial shipment status", 400);
 
-      const driverId = typeof (body.driver ?? body.assigned_driver_id) === "string"
-        ? String(body.driver ?? body.assigned_driver_id)
+      const driverId = typeof (body.assignedDriverId ?? body.assigned_driver_id ?? body.driver) === "string"
+        ? String(body.assignedDriverId ?? body.assigned_driver_id ?? body.driver)
         : null;
-      const vehicleReg = typeof (body.vehicle ?? body.assigned_vehicle_reg) === "string"
-        ? String(body.vehicle ?? body.assigned_vehicle_reg)
+      const vehicleReg = typeof (body.assignedVehicleReg ?? body.assigned_vehicle_reg ?? body.vehicle) === "string"
+        ? String(body.assignedVehicleReg ?? body.assigned_vehicle_reg ?? body.vehicle)
         : null;
       let driver: Record<string, unknown> | null = null;
       if (driverId) {
