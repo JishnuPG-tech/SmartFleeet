@@ -315,9 +315,7 @@ Deno.serve(async (req: Request) => {
       }
 
       let match = false;
-      if (user.password_hash === pwd || user.pin_hash === pwd) {
-        match = true;
-      } else if (user.password_hash) {
+      if (user.password_hash) {
         match = await hasher.compare(pwd, user.password_hash).catch(() => false);
       } else if (user.pin_hash) {
         match = await hasher.compare(pwd, user.pin_hash).catch(() => false);

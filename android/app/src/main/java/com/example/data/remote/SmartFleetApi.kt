@@ -141,7 +141,6 @@ interface SupabaseRestApi {
         @Body payload: RemoteLocationPingPayload,
     ): Response<Unit>
 
-    @POST("rest/v1/notifications")
     @PATCH("rest/v1/users")
     suspend fun patchUserStatus(
         @Header("apikey") apiKey: String,
@@ -317,7 +316,7 @@ object RemoteClientFactory {
         .writeTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(
             HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = if (com.example.BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
                 redactHeader("Authorization")
                 redactHeader("apikey")
             },
