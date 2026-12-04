@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -337,11 +339,15 @@ fun AdminDispatchScreen(
 fun AdminDriversScreen(
     drivers: List<UserEntity>,
     onApprove: (String) -> Unit,
+    onReject: (String) -> Unit = {},
     onToggleBlock: (String, Boolean) -> Unit,
 ) {
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
     val roster = remember(drivers) { drivers.filter { it.role == "driver" } }
+    val pendingDrivers = remember(roster) { roster.filter { it.status == "pending" } }
+    val activeDrivers = remember(roster) { roster.filter { it.status != "pending" } }
+
     var selectedDriverModal by remember { mutableStateOf<UserEntity?>(null) }
 
     Box(
@@ -355,8 +361,140 @@ fun AdminDriversScreen(
                 .widthIn(max = 640.dp)
                 .fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 1. PENDING DRIVERS SECTION
+            if (pendingDrivers.isNotEmpty()) {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Pending Applications (${pendingDrivers.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFD97706),
+                        )
+                        VahanStatusChip(status = "pending", label = "Action Required")
+                    }
+                }
+
+                items(pendingDrivers, key = { "pending_${it.id}" }) { driver ->
+                    VahanGroupedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFFD97706).copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                            .testTag("admin_pending_driver_item_${driver.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFD97706).copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = driver.name.firstOrNull()?.uppercase() ?: "D",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color(0xFFD97706),
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = driver.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.text,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "+91 ${driver.phone}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                            }
+                            VahanStatusChip(status = "pending", label = strings.statusPending)
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.vehicleNumber,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = colors.textSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = driver.vehiclePlate.ifBlank { strings.notAssigned },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.text,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = strings.drivingLicenseNumber,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = colors.textSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = driver.licenseNumber.ifBlank { strings.submittedForVerification },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.text,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                VahanButton(
+                                    text = "Approve",
+                                    icon = Icons.Filled.CheckCircle,
+                                    style = VahanButtonStyle.PRIMARY,
+                                    onClick = { onApprove(driver.id) },
+                                    tag = "approve_driver_btn_${driver.id}",
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                VahanButton(
+                                    text = "Reject",
+                                    icon = Icons.Filled.Block,
+                                    style = VahanButtonStyle.SECONDARY,
+                                    onClick = { onReject(driver.id) },
+                                    tag = "reject_driver_btn_${driver.id}",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. ACTIVE & APPROVED ROSTER SECTION
             item {
                 Text(
                     text = strings.driversRosterTitle,
@@ -366,7 +504,7 @@ fun AdminDriversScreen(
                 )
             }
 
-            if (roster.isEmpty()) {
+            if (activeDrivers.isEmpty() && pendingDrivers.isEmpty()) {
                 item {
                     VahanGroupedCard {
                         Text(
@@ -377,7 +515,7 @@ fun AdminDriversScreen(
                     }
                 }
             } else {
-                items(roster, key = { it.id }) { driver ->
+                items(activeDrivers, key = { "active_${it.id}" }) { driver ->
                     val statusLabel = when (driver.status) {
                         "available" -> strings.statusAvailable
                         "on_trip" -> strings.statusOnTrip
@@ -434,7 +572,6 @@ fun AdminDriversScreen(
                         HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
                         Spacer(Modifier.height(8.dp))
 
-                        // Column by column details organized across clean rows
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -470,35 +607,6 @@ fun AdminDriversScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = strings.drivingLicenseNumber,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = colors.textSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = driver.licenseNumber.ifBlank { strings.submittedForVerification },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.text,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                            )
-                        }
-
-                        // One-tap approve button for pending drivers right on the card
-                        if (driver.status == "pending") {
-                            Spacer(Modifier.height(12.dp))
-                            VahanButton(
-                                text = "Approve & Activate Driver",
-                                icon = Icons.Filled.CheckCircle,
-                                style = VahanButtonStyle.PRIMARY,
-                                onClick = { onApprove(driver.id) },
-                                tag = "approve_driver_card_btn_${driver.id}",
-                            )
                         }
                     }
                 }
