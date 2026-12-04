@@ -695,11 +695,6 @@ class SmartFleetRepository(
                             "loading", "loaded" -> 0.15f
                             else -> 0.0f
                         },
-                        progress = when (remote.status) {
-                            "delivered" -> 1.0f
-                            "in_transit", "transit", "reached_drop" -> 0.5f
-                            else -> 0.0f
-                        },
                         totalDistanceKm = remote.distanceKm.toInt(),
                         allowanceAmount = 0,
                         isPaid = false,
