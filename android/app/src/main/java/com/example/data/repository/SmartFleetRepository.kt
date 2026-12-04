@@ -639,6 +639,13 @@ class SmartFleetRepository(
                             "rejected" -> "declined"
                             else -> remote.status.lowercase()
                         },
+                        progress = when (remote.status.lowercase()) {
+                            "delivered" -> 1.0f
+                            "arriving", "reached_drop" -> 0.92f
+                            "in_transit", "transit" -> 0.5f
+                            "loading", "loaded" -> 0.15f
+                            else -> 0.0f
+                        },
                             driverId = remote.assignedDriverId,
                             driverName = remote.assignedDriverName,
                             truckPlate = remote.assignedVehicleReg,
@@ -680,6 +687,13 @@ class SmartFleetRepository(
                             "reached_pickup" -> "accepted"
                             "rejected" -> "declined"
                             else -> remote.status.lowercase()
+                        },
+                        progress = when (remote.status.lowercase()) {
+                            "delivered" -> 1.0f
+                            "arriving", "reached_drop" -> 0.92f
+                            "in_transit", "transit" -> 0.5f
+                            "loading", "loaded" -> 0.15f
+                            else -> 0.0f
                         },
                         progress = when (remote.status) {
                             "delivered" -> 1.0f
