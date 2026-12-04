@@ -354,13 +354,12 @@ Deno.serve(async (req: Request) => {
 
       if (error || !user) return errorResponse("Driver not found. Please check phone number or register.", 401);
 
-      if (user.status === "pending_verification") {
-        return errorResponse("Your registration is pending approval by admin / അഡ്മിൻ്റെ അനുമതിക്കായി കാത്തിരിക്കുന്നു", 403);
-      }
       if (user.status === "suspended" || user.status === "blocked") {
         return errorResponse("Your account has been suspended. Contact office.", 403);
       }
-      if (user.status !== "active") return errorResponse("Your account is not active", 403);
+      if (user.status !== "active" && user.status !== "pending_verification") {
+        return errorResponse("Your account is not active", 403);
+      }
 
       let match = false;
       if (user.password_hash) {
