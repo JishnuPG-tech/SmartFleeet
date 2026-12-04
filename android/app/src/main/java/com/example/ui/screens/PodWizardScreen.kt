@@ -204,7 +204,7 @@ fun PodWizardScreen(
                                         color = colors.text,
                                     )
                                     Text(
-                                        text = "Demo OTP: ${shipment.otp}",
+                                        text = "Ask receiver for 4-digit OTP",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.brand,
                                         fontWeight = FontWeight.Bold,

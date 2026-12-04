@@ -1,0 +1,10 @@
+-- Migration: Enable Row-Level Security (RLS) on all SmartFleet tables
+-- Edge Function uses service_role key; direct anon PostgREST access is denied by default.
+
+ALTER TABLE IF EXISTS users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS drivers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS shipments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS location_pings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS proof_of_delivery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS device_tokens ENABLE ROW LEVEL SECURITY;

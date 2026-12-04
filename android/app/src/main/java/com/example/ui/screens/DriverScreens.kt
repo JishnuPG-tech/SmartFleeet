@@ -98,16 +98,8 @@ fun DriverTripsScreen(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val myShipments = remember(shipments, driver.id, driver.name) {
-        shipments.filter {
-            it.driverId == driver.id ||
-                (!it.driverName.isNullOrBlank() && (
-                    it.driverName.equals(driver.name, ignoreCase = true) ||
-                    driver.name.contains(it.driverName ?: "", ignoreCase = true) ||
-                    (it.driverName ?: "").contains(driver.name, ignoreCase = true)
-                )) ||
-                (it.driverId == null && driver.role == "driver")
-        }
+    val myShipments = remember(shipments, driver.id) {
+        shipments.filter { it.driverId == driver.id }
     }
     val newJobs = remember(myShipments) { myShipments.filter { it.status == "assigned" } }
     val activeTrips = remember(myShipments) {

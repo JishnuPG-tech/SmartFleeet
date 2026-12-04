@@ -605,6 +605,8 @@ Deno.serve(async (req: Request) => {
 
     // 9. LIST SHIPMENTS
     if (req.method === "GET" && path === "/shipments") {
+      const authUser = await getUserFromAuthHeader(req);
+      if (!authUser) return errorResponse("Authentication required", 401);
       const { data, error } = await supabase
         .from("shipments")
         .select("*")
@@ -617,6 +619,7 @@ Deno.serve(async (req: Request) => {
     // 10. DRIVER CURRENT JOB
     if (req.method === "GET" && path === "/driver/current-job") {
       const user = await getUserFromAuthHeader(req);
+      if (!user?.sub) return errorResponse("Authentication required", 401);
       let query = supabase
         .from("shipments")
         .select("*")
@@ -624,9 +627,7 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false })
         .limit(1);
 
-      if (user?.sub) {
-        query = query.or(`assigned_driver_id.eq.${user.sub},assigned_driver_phone.eq.${user.phone || ""}`);
-      }
+      query = query.or(`assigned_driver_id.eq.${user.sub},assigned_driver_phone.eq.${user.phone || ""}`);
 
       const { data, error } = await query.single();
       if (error || !data) {
@@ -637,6 +638,8 @@ Deno.serve(async (req: Request) => {
 
     // 11. DRIVER MILESTONE UPDATE & INSTANT NOTIFICATION
     if (req.method === "POST" && path.match(/^\/driver\/trips\/[^\/]+\/milestone$/)) {
+      const user = await getUserFromAuthHeader(req);
+      if (!user?.sub) return errorResponse("Authentication required", 401);
       const shipmentId = path.split("/")[3];
       const body = await req.json();
       const { milestone } = body;
