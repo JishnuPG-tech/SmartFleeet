@@ -763,7 +763,9 @@ Deno.serve(async (req: Request) => {
       ) {
         return errorResponse("Invalid shipment details", 400);
       }
-      if (recipientPhone && !normalizeE164(recipientPhone)) {
+      const rawRecipientDigits = recipientPhone.replace(/\D/g, "");
+      const candidateRecipientPhone = rawRecipientDigits.length === 10 ? `+91${rawRecipientDigits}` : recipientPhone;
+      if (recipientPhone && !normalizeE164(candidateRecipientPhone)) {
         return errorResponse("Recipient phone must be a valid E.164 number", 400);
       }
 
