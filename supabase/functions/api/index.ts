@@ -35,6 +35,95 @@ function getCorsHeaders(req?: Request) {
 
 const corsHeaders = getCorsHeaders();
 
+const FCM_SERVICE_ACCOUNT_RAW = Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "";
+
+async function getFcmAccessToken(sa: { client_email: string; private_key: string }): Promise<string | null> {
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+    const claim = base64url(
+      JSON.stringify({
+        iss: sa.client_email,
+        scope: "https://www.googleapis.com/auth/firebase.messaging",
+        aud: "https://oauth2.googleapis.com/token",
+        iat: now,
+        exp: now + 3600,
+      })
+    );
+    const pemBody = sa.private_key
+      .replace(/-----BEGIN PRIVATE KEY-----/, "")
+      .replace(/-----END PRIVATE KEY-----/, "")
+      .replace(/\s+/g, "");
+    const keyDer = Uint8Array.from(atob(pemBody), (c) => c.charCodeAt(0));
+    const cryptoKey = await crypto.subtle.importKey(
+      "pkcs8",
+      keyDer,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sig = await crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      cryptoKey,
+      new TextEncoder().encode(`${header}.${claim}`)
+    );
+    const jwt = `${header}.${claim}.${base64url(String.fromCharCode(...new Uint8Array(sig)))}`;
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
+    });
+    const data = await res.json();
+    return data.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function sendFcmToUsers(
+  userIds: string[],
+  title: string,
+  body: string,
+  data: Record<string, string>
+) {
+  if (!FCM_SERVICE_ACCOUNT_RAW || userIds.length === 0) return;
+  try {
+    const sa = JSON.parse(FCM_SERVICE_ACCOUNT_RAW);
+    const accessToken = await getFcmAccessToken(sa);
+    if (!accessToken) return;
+    const { data: tokens } = await supabase
+      .from("device_tokens")
+      .select("id, token")
+      .in("user_id", userIds)
+      .is("revoked_at", null);
+    if (!tokens || tokens.length === 0) return;
+    const endpoint = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+    await Promise.allSettled(
+      tokens.map(async (row: { id: string; token: string }) => {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: {
+              token: row.token,
+              notification: { title, body },
+              data,
+            },
+          }),
+        });
+        if (res.status === 404 || res.status === 410) {
+          await supabase.from("device_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", row.id);
+        }
+      })
+    );
+  } catch {
+    // Non-blocking: business transaction already committed
+  }
+}
+
 // Helper: base64url encode
 function base64url(str: string): string {
   return btoa(str).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -420,6 +509,19 @@ Deno.serve(async (req: Request) => {
         return errorResponse("Failed to save driver profile: " + driverError.message, 500);
       }
 
+      const { data: admins } = await supabase
+        .from("users")
+        .select("id")
+        .in("role", ["super_admin", "dispatcher", "admin"])
+        .eq("status", "active");
+      const adminIds = (admins ?? []).map((a: { id: string }) => a.id);
+      await sendFcmToUsers(
+        adminIds,
+        "New Driver Registration",
+        `${fullName.trim()} (${cleanPlate || cleanPhone}) is waiting for approval.`,
+        { event_id: `reg_${userId}`, event_type: "driver_registered", entity_id: userId }
+      );
+
       return jsonResponse(
         {
           message: "Registration submitted successfully. Pending admin approval. / രജിസ്ട്രേഷൻ പൂർത്തിയായി.",
@@ -463,6 +565,12 @@ Deno.serve(async (req: Request) => {
       const userId = path.split("/")[3];
       await supabase.from("drivers").update({ status: "active", availability: "available" }).eq("user_id", userId);
       await supabase.from("users").update({ status: "active" }).eq("id", userId);
+      await sendFcmToUsers(
+        [userId],
+        "Account Approved",
+        "Your SmartFleet driver account is now active.",
+        { event_id: `approve_${userId}`, event_type: "driver_approved", entity_id: userId }
+      );
       return jsonResponse({ success: true, message: "Driver approved successfully" });
     }
 
@@ -474,6 +582,12 @@ Deno.serve(async (req: Request) => {
       const userId = path.split("/")[3];
       await supabase.from("drivers").update({ status: "inactive" }).eq("user_id", userId);
       await supabase.from("users").update({ status: "suspended" }).eq("id", userId);
+      await sendFcmToUsers(
+        [userId],
+        "Application Update",
+        "Your driver application was not approved. Please contact dispatch.",
+        { event_id: `reject_${userId}`, event_type: "driver_rejected", entity_id: userId }
+      );
       return jsonResponse({ success: true, message: "Driver application rejected" });
     }
 
