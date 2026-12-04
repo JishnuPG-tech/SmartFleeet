@@ -299,6 +299,44 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ phoneExists, plateExists, licenseExists });
     }
 
+    // 3c. REGISTER / REVOKE DEVICE TOKEN (FCM)
+    if (req.method === "POST" && path === "/auth/device-token") {
+      const authUser = await getUserFromAuthHeader(req);
+      if (!authUser) return errorResponse("Authentication required", 401);
+      const body = await req.json();
+      const { installationId, token, platform = "android" } = body;
+      if (!installationId || !token) {
+        return errorResponse("installationId and token are required", 400);
+      }
+      const { error } = await supabase.from("device_tokens").upsert(
+        {
+          user_id: authUser.sub,
+          installation_id: String(installationId),
+          token: String(token),
+          platform: String(platform),
+          last_seen_at: new Date().toISOString(),
+          revoked_at: null,
+        },
+        { onConflict: "user_id,installation_id" }
+      );
+      if (error) return errorResponse("Failed to save device token: " + error.message, 500);
+      return jsonResponse({ success: true });
+    }
+
+    if (req.method === "POST" && path === "/auth/logout") {
+      const authUser = await getUserFromAuthHeader(req);
+      if (!authUser) return errorResponse("Authentication required", 401);
+      const body = await req.json().catch(() => ({}));
+      if (body.installationId) {
+        await supabase
+          .from("device_tokens")
+          .update({ revoked_at: new Date().toISOString() })
+          .eq("user_id", authUser.sub)
+          .eq("installation_id", String(body.installationId));
+      }
+      return jsonResponse({ success: true });
+    }
+
     if (req.method === "POST" && path === "/auth/driver/register") {
       const body = await req.json();
       const { fullName, phone, password, pin, vehicleReg = "", licenceNo = "" } = body;

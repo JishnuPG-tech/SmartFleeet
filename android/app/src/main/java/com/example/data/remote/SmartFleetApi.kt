@@ -240,6 +240,13 @@ data class RemoteActionResponse(
 )
 
 @JsonClass(generateAdapter = true)
+data class RemoteDeviceTokenRequest(
+    val installationId: String,
+    val token: String,
+    val platform: String = "android",
+)
+
+@JsonClass(generateAdapter = true)
 data class RemoteAvailabilityResponse(
     val phoneExists: Boolean = false,
     val plateExists: Boolean = false,
@@ -267,6 +274,12 @@ interface SmartFleetEdgeApi {
     suspend fun registerDriver(
         @Body req: RemoteRegisterDriverRequest,
     ): Response<RemoteAuthResponse>
+
+    @POST("auth/device-token")
+    suspend fun registerDeviceToken(
+        @Header("Authorization") bearer: String,
+        @Body req: RemoteDeviceTokenRequest,
+    ): Response<RemoteActionResponse>
 
     @GET("admin/drivers/pending")
     suspend fun getPendingDrivers(
