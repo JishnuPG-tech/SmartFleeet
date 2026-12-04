@@ -748,10 +748,10 @@ Deno.serve(async (req: Request) => {
       const body = await req.json();
       const origin = String(body.from ?? body.origin ?? "").trim();
       const destination = String(body.to ?? body.destination ?? "").trim();
-      const goodsType = String(body.goods ?? body.goodsType ?? "General Freight").trim();
-      const weightTons = Number(body.wt ?? body.weightTons ?? 0);
-      const distanceKm = Number(body.distanceKm ?? 0);
-      const recipientPhone = String(body.cphone ?? body.recipientPhone ?? "").trim();
+      const goodsType = String(body.goods ?? body.goodsType ?? body.goods_type ?? "General Freight").trim();
+      const weightTons = Number(body.wt ?? body.weightTons ?? body.weight_tons ?? 0);
+      const distanceKm = Number(body.distanceKm ?? body.distance_km ?? 0);
+      const recipientPhone = String(body.cphone ?? body.recipientPhone ?? body.recipient_phone ?? "").trim();
       const status = String(body.status ?? "created").toLowerCase();
       const requestedId = typeof body.id === "string" && body.id.trim()
         ? body.id.trim()
