@@ -421,19 +421,23 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         allowanceAmount: Int,
         onCreated: (ShipmentEntity) -> Unit,
     ) = viewModelScope.launch {
-        val shipment = repository.dispatchShipment(
-            origin = origin,
-            destination = destination,
-            cargoTitle = cargoTitle,
-            weightTons = weightTons,
-            receiverName = receiverName,
-            receiverPhone = receiverPhone,
-            driverId = driverId,
-            notes = notes,
-            allowanceAmount = allowanceAmount,
-            offlineForced = uiState.value.preferences.offlineMode,
-        )
-        onCreated(shipment)
+        try {
+            val shipment = repository.dispatchShipment(
+                origin = origin,
+                destination = destination,
+                cargoTitle = cargoTitle,
+                weightTons = weightTons,
+                receiverName = receiverName,
+                receiverPhone = receiverPhone,
+                driverId = driverId,
+                notes = notes,
+                allowanceAmount = allowanceAmount,
+                offlineForced = uiState.value.preferences.offlineMode,
+            )
+            onCreated(shipment)
+        } catch (e: Exception) {
+            emitMessage(e.message ?: "Failed to dispatch load. Please try again.")
+        }
     }
 
     fun adminOverrideOtp(shipmentId: String, reason: String) = viewModelScope.launch {
@@ -477,8 +481,23 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun approveDriver(driverId: String) = viewModelScope.launch {
-        repository.approveDriver(driverId)
-        emitMessage("Driver approved and activated!")
+        try {
+            repository.approveDriver(driverId)
+            repository.pullRemoteUsers(uiState.value.currentUser?.role)
+            emitMessage("Driver approved and activated!")
+        } catch (e: Exception) {
+            emitMessage(e.message ?: "Approval failed.")
+        }
+    }
+
+    fun rejectDriver(driverId: String) = viewModelScope.launch {
+        try {
+            repository.rejectDriver(driverId)
+            repository.pullRemoteUsers(uiState.value.currentUser?.role)
+            emitMessage("Driver application rejected.")
+        } catch (e: Exception) {
+            emitMessage(e.message ?: "Rejection failed.")
+        }
     }
 
     fun setDriverBlocked(driverId: String, blocked: Boolean) = viewModelScope.launch {
