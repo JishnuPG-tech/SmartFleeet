@@ -365,6 +365,7 @@ private class AuthTokenInterceptor(
             path.endsWith("/auth/driver/login") ||
             path.endsWith("/auth/driver/login-pin") ||
             path.endsWith("/auth/driver/register") ||
+            path.endsWith("/auth/driver-status") ||
             path.endsWith("/auth/check-availability") ||
             path.endsWith("/app/version") ||
             path.endsWith("/releases/latest") ||
@@ -372,7 +373,9 @@ private class AuthTokenInterceptor(
         if (isPublic) return chain.proceed(request)
 
         val token = tokenProvider()?.takeIf(String::isNotBlank)
-            ?: throw IOException("Authentication required for this request")
+        if (token.isNullOrBlank()) {
+            return chain.proceed(request)
+        }
         return chain.proceed(
             request.newBuilder()
                 .header("Authorization", "Bearer $token")

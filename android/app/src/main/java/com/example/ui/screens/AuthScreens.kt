@@ -897,7 +897,7 @@ fun WaitingApprovalScreen(
             )
             LaunchedEffect(user.id) {
                 while (true) {
-                    kotlinx.coroutines.delay(4000)
+                    kotlinx.coroutines.delay(2500L)
                     onCheckStatus()
                 }
             }
@@ -937,8 +937,8 @@ fun WaitingApprovalScreen(
 
             Spacer(Modifier.height(16.dp))
             VahanButton(
-                text = strings.btnCheckStatus,
-                icon = Icons.Filled.Refresh,
+                text = "Check Approval & Access Dashboard",
+                icon = Icons.Filled.CheckCircle,
                 onClick = onCheckStatus,
                 tag = "waiting_check_status_button",
             )
