@@ -46,6 +46,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -802,6 +804,10 @@ fun DriverProfileScreen(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(strings.fullNameLabel, style = MaterialTheme.typography.bodySmall) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = true,
+                    ),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
@@ -812,6 +818,10 @@ fun DriverProfileScreen(
                     value = vehiclePlate,
                     onValueChange = { vehiclePlate = it.uppercase() },
                     label = { Text(strings.vehiclePlateLabel, style = MaterialTheme.typography.bodySmall) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false,
+                    ),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),
@@ -822,6 +832,10 @@ fun DriverProfileScreen(
                     value = license,
                     onValueChange = { license = it.uppercase() },
                     label = { Text(strings.licenseLabel, style = MaterialTheme.typography.bodySmall) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false,
+                    ),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(10.dp),

@@ -52,6 +52,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -524,6 +526,10 @@ fun SettingsScreen(
                         value = editName,
                         onValueChange = { editName = it },
                         label = { Text("Full Name", style = MaterialTheme.typography.bodySmall) },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            autoCorrectEnabled = true,
+                        ),
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -581,6 +587,10 @@ fun SettingsScreen(
                             value = editVehiclePlate,
                             onValueChange = { editVehiclePlate = it.uppercase() },
                             label = { Text("Vehicle Plate", style = MaterialTheme.typography.bodySmall) },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Characters,
+                                autoCorrectEnabled = false,
+                            ),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -590,6 +600,10 @@ fun SettingsScreen(
                             value = editCompany,
                             onValueChange = { editCompany = it },
                             label = { Text("Company Name", style = MaterialTheme.typography.bodySmall) },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                autoCorrectEnabled = true,
+                            ),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth(),

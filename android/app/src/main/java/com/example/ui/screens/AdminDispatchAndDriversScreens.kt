@@ -43,6 +43,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -214,6 +215,10 @@ fun AdminDispatchScreen(
                     onValueChange = { cargo = it; errorMsg = null },
                     label = { Text(strings.cargoTitle) },
                     placeholder = { Text("e.g. Cement bags & Steel bars") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = true,
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("dispatch_cargo_input"),
@@ -236,6 +241,10 @@ fun AdminDispatchScreen(
                     value = receiverName,
                     onValueChange = { receiverName = it; errorMsg = null },
                     label = { Text(strings.receiverName) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = true,
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("dispatch_receiver_name_input"),
@@ -289,6 +298,10 @@ fun AdminDispatchScreen(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(strings.notesLabel) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        autoCorrectEnabled = true,
+                    ),
                     maxLines = 3,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("dispatch_notes_input"),
