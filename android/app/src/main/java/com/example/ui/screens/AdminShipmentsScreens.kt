@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -78,6 +79,7 @@ import com.example.i18n.LocalAppStrings
 import com.example.ui.components.KeralaRouteCorridor
 import com.example.ui.components.VahanButton
 import com.example.ui.components.VahanButtonStyle
+import com.example.ui.components.VahanEmptyStateView
 import com.example.ui.components.VahanGroupedCard
 import com.example.ui.components.VahanMetricTile
 import com.example.ui.components.VahanStatusChip
@@ -192,13 +194,11 @@ fun AdminShipmentsScreen(
 
             if (filteredShipments.isEmpty()) {
                 item {
-                    VahanGroupedCard {
-                        Text(
-                            text = strings.emptyShipments,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                    }
+                    VahanEmptyStateView(
+                        icon = Icons.Filled.Inventory2,
+                        title = if (searchQuery.isNotBlank() || selectedFilter != "all") "No Shipments Match Filter" else "No Shipments Found",
+                        description = if (searchQuery.isNotBlank()) "Try adjusting your search query or status filter." else "Click 'New Job' tab to assign a new load to a driver.",
+                    )
                 }
             } else {
                 items(filteredShipments, key = { it.id }) { shipment ->

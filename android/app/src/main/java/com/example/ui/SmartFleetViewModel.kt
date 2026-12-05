@@ -123,8 +123,12 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         // Real-time Push Notification & Supabase Sync Poller
         viewModelScope.launch {
             while (true) {
-                delay(5000L)
-                val user = uiState.value.currentUser ?: continue
+                val user = uiState.value.currentUser
+                val hasActiveTrip = uiState.value.shipments.any { it.status in listOf("accepted", "loading", "transit", "arriving") }
+                val pollInterval = if (hasActiveTrip || user?.role == "admin") 2000L else 5000L
+                delay(pollInterval)
+                
+                if (user == null) continue
                 runCatching {
                     repository.pullRemoteUsers(user.role)
                     repository.pullRemoteShipments()
@@ -136,6 +140,11 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
                             message = n.message,
                             tag = "notif_${n.id ?: System.currentTimeMillis()}",
                         )
+                    }
+                }.onFailure { err ->
+                    if (err.message?.contains("401") == true || err.message?.contains("Authentication required") == true) {
+                        logout()
+                        emitMessage("Session expired. Please sign in again.")
                     }
                 }
             }

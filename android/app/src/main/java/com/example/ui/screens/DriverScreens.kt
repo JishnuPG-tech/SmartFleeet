@@ -76,6 +76,7 @@ import com.example.i18n.LocalAppStrings
 import com.example.ui.components.KeralaRouteCorridor
 import com.example.ui.components.VahanButton
 import com.example.ui.components.VahanButtonStyle
+import com.example.ui.components.VahanEmptyStateView
 import com.example.ui.components.VahanGroupedCard
 import com.example.ui.components.VahanStatusChip
 import com.example.ui.components.VahanTimeline
@@ -161,6 +162,9 @@ fun DriverTripsScreen(
         }
     }
 
+    val locationManager = remember(context) { context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager }
+    val isGpsHardwareEnabled = remember(locationManager) { locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -174,7 +178,58 @@ fun DriverTripsScreen(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            
+            // Show GPS Disabled Banner if hardware GPS toggle is OFF during active trip
+            if (activeTransitTrip != null && !isGpsHardwareEnabled) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.brand.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, colors.brand.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.GpsFixed,
+                                contentDescription = null,
+                                tint = colors.brand,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Location Services Disabled",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.text,
+                                )
+                                Text(
+                                    text = "Turn on GPS in phone settings for 100% accurate live trip tracking.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            VahanButton(
+                                text = "Enable",
+                                style = VahanButtonStyle.PRIMARY,
+                                onClick = {
+                                    runCatching {
+                                        val intent = Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
 
             // Show Location Permission Prompt only if missing
             if (activeTransitTrip != null && !hasLocationPermission) {
@@ -338,32 +393,23 @@ fun DriverTripsScreen(
 
             if (visibleList.isEmpty()) {
                 item {
-                    VahanGroupedCard {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocalShipping,
-                                contentDescription = null,
-                                tint = colors.textTertiary,
-                                modifier = Modifier.size(36.dp),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = when (selectedSegment) {
-                                    0 -> strings.noNewJobs
-                                    1 -> strings.noActiveTrip
-                                    else -> strings.noHistory
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.text,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+                    VahanEmptyStateView(
+                        icon = when (selectedSegment) {
+                            0 -> Icons.Filled.Inventory2
+                            1 -> Icons.Filled.LocalShipping
+                            else -> Icons.Filled.Check
+                        },
+                        title = when (selectedSegment) {
+                            0 -> "No New Tasks Assigned"
+                            1 -> "No Active Trips"
+                            else -> "No Completed Deliveries Yet"
+                        },
+                        description = when (selectedSegment) {
+                            0 -> "When dispatch assigns a new shipment to your vehicle, it will appear here instantly."
+                            1 -> "Accept an assigned task from the 'New Loads' tab to start live transit."
+                            else -> "Your completed delivery records and POD proofs will be saved here."
+                        },
+                    )
                 }
             } else {
                 items(visibleList, key = { it.id }) { shipment ->

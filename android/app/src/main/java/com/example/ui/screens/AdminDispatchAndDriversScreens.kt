@@ -44,6 +44,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import com.example.data.local.UserEntity
 import com.example.i18n.LocalAppStrings
 import com.example.ui.components.VahanButton
 import com.example.ui.components.VahanButtonStyle
+import com.example.ui.components.VahanEmptyStateView
 import com.example.ui.components.VahanGroupedCard
 import com.example.ui.components.VahanStatusChip
 import com.example.ui.theme.LocalVahanColors
@@ -519,13 +521,11 @@ fun AdminDriversScreen(
 
             if (activeDrivers.isEmpty() && pendingDrivers.isEmpty()) {
                 item {
-                    VahanGroupedCard {
-                        Text(
-                            text = "No drivers registered yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                    }
+                    VahanEmptyStateView(
+                        icon = Icons.Filled.Group,
+                        title = "No Drivers Registered Yet",
+                        description = "When new drivers register on the mobile app, their applications will appear here for admin approval.",
+                    )
                 }
             } else {
                 items(activeDrivers, key = { "active_${it.id}" }) { driver ->
