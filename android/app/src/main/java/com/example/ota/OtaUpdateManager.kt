@@ -230,13 +230,7 @@ object OtaUpdateManager {
         } catch (e: Exception) {
             _downloadProgress.value = null
             withContext(Dispatchers.Main) {
-                onError(e.localizedMessage ?: "Download failed — opening browser")
-                runCatching {
-                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    }
-                    context.startActivity(browserIntent)
-                }
+                onError(e.localizedMessage ?: "Download failed. Please retry.")
             }
         }
     }
