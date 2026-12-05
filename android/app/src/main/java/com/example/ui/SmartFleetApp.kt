@@ -174,8 +174,16 @@ fun SmartFleetApp(
         LaunchedEffect(currentUser?.id, currentUser?.role, currentUser?.status) {
             if (currentUser != null && (currentUser.role == "admin" || currentUser.status == "pending")) {
                 while (true) {
-                    viewModel.syncRemoteDrivers()
-                    kotlinx.coroutines.delay(4000)
+                    if (currentUser.status == "pending") {
+                        viewModel.checkApprovalStatus { status ->
+                            if (status == "available" || status == "active") {
+                                viewModel.emitMessage("Account Approved! Welcome to SmartFleet.")
+                            }
+                        }
+                    } else if (currentUser.role == "admin") {
+                        viewModel.syncRemoteDrivers()
+                    }
+                    kotlinx.coroutines.delay(3000)
                 }
             }
         }

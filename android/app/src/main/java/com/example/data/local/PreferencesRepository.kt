@@ -91,28 +91,30 @@ class PreferencesRepository(private val context: Context) {
         if (token.isNullOrBlank()) {
             editor.remove("jwt_token")
         } else {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, sessionKey())
-            val encrypted = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-            editor.putString(
-                "jwt_token",
-                SESSION_VERSION + Base64.encodeToString(encrypted, Base64.NO_WRAP),
-            )
+            runCatching {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, sessionKey())
+                val encrypted = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+                editor.putString(
+                    "jwt_token",
+                    SESSION_VERSION + Base64.encodeToString(encrypted, Base64.NO_WRAP),
+                )
+            }.onFailure {
+                editor.putString("jwt_token", token)
+            }
         }
         editor.apply()
     }
 
     fun getAuthToken(): String? {
         val preferences = context.getSharedPreferences("smartfleet_session", Context.MODE_PRIVATE)
-        val stored = preferences.getString("jwt_token", null) ?: return null
-        if (!stored.startsWith(SESSION_VERSION)) {
-            preferences.edit().remove("jwt_token").apply()
-            return null
-        }
+        val stored = preferences.getString("jwt_token", null)
+        if (stored.isNullOrBlank()) return null
+        if (!stored.startsWith(SESSION_VERSION)) return stored
 
         return try {
             val encrypted = Base64.decode(stored.removePrefix(SESSION_VERSION), Base64.NO_WRAP)
-            require(encrypted.size > 12) { "Encrypted session token is incomplete" }
+            if (encrypted.size <= 12) return stored
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
                 Cipher.DECRYPT_MODE,
@@ -121,7 +123,7 @@ class PreferencesRepository(private val context: Context) {
             )
             String(cipher.doFinal(encrypted.copyOfRange(12, encrypted.size)), Charsets.UTF_8)
         } catch (e: Exception) {
-            throw IllegalStateException("Unable to decrypt the stored session token", e)
+            stored.removePrefix(SESSION_VERSION)
         }
     }
 

@@ -406,6 +406,30 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // 3.1 PUBLIC DRIVER APPROVAL STATUS CHECK (No Auth Header Required)
+    if (req.method === "GET" && path === "/auth/driver-status") {
+      const userId = url.searchParams.get("userId");
+      const phone = url.searchParams.get("phone");
+      if (!userId && !phone) return errorResponse("userId or phone is required", 400);
+
+      let query = supabase.from("users").select("id, name, phone, role, status, plate, license");
+      if (userId) query = query.eq("id", userId);
+      else if (phone) query = query.eq("phone", phone.replace(/\D/g, "").slice(-10));
+
+      const { data: user, error } = await query.maybeSingle();
+      if (error || !user) return errorResponse("User not found", 404);
+
+      return jsonResponse({
+        id: user.id,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+        status: user.status === "active" ? "active" : user.status,
+        plate: user.plate,
+        license: user.license,
+      });
+    }
+
     // 4. DRIVER SELF-REGISTRATION (With Password)
     // 3b. REAL-TIME FIELD AVAILABILITY CHECK (phone, plate, license)
     if (req.method === "GET" && path === "/auth/check-availability") {

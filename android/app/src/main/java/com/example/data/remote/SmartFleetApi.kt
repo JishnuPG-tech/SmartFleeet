@@ -193,7 +193,22 @@ data class RemoteAvailabilityResponse(
     val licenseExists: Boolean = false,
 )
 
+@JsonClass(generateAdapter = true)
+data class RemoteDriverStatusDto(
+    val id: String,
+    val name: String? = null,
+    val phone: String? = null,
+    val role: String? = null,
+    val status: String? = "pending",
+    val plate: String? = null,
+    val license: String? = null,
+)
+
 interface SmartFleetEdgeApi {
+    @GET("auth/driver-status")
+    suspend fun getDriverStatus(
+        @Query("userId") userId: String,
+    ): Response<RemoteDriverStatusDto>
     @GET("auth/check-availability")
     suspend fun checkAvailability(
         @Query("phone") phone: String? = null,

@@ -244,6 +244,24 @@ class SmartFleetRepository(
         }
     }
 
+    suspend fun fetchDriverApprovalStatus(userId: String): String? = withContext(Dispatchers.IO) {
+        val api = edgeApi ?: return@withContext dao.getUserById(userId)?.status
+        runCatching {
+            val res = api.getDriverStatus(userId)
+            if (res.isSuccessful) {
+                res.body()?.status
+            } else {
+                dao.getUserById(userId)?.status
+            }
+        }.getOrDefault(dao.getUserById(userId)?.status)
+    }
+
+    suspend fun updateUserLocalStatus(userId: String, status: String) = withContext(Dispatchers.IO) {
+        dao.getUserById(userId)?.let { u ->
+            dao.updateUser(u.copy(status = status, online = status == "available"))
+        }
+    }
+
     suspend fun setDriverBlocked(driverId: String, blocked: Boolean) = withContext(Dispatchers.IO) {
         val driver = dao.getUserById(driverId) ?: return@withContext
         dao.updateUser(driver.copy(status = if (blocked) "blocked" else "available", online = !blocked))
