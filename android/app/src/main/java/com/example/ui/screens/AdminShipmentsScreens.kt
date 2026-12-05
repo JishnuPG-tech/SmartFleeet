@@ -43,6 +43,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -108,8 +110,8 @@ fun AdminShipmentsScreen(
                 "assigned" -> s.status == "assigned"
                 "transit" -> s.status in listOf("accepted", "loading", "transit", "arriving")
                 "delivered" -> s.status == "delivered"
-                "delayed" -> s.status in listOf("declined", "cancelled") || s.otpLocked
-                else -> true
+                "delayed" -> s.status in listOf("declined", "cancelled", "failed") || s.otpLocked
+                else -> s.status !in listOf("declined", "cancelled", "failed") && !s.otpLocked
             }
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isEmpty() ||
@@ -157,6 +159,7 @@ fun AdminShipmentsScreen(
                         placeholder = { Text(strings.searchPlaceholder, style = MaterialTheme.typography.bodySmall) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -445,20 +448,20 @@ fun AdminShipmentDetailScreen(
                 VahanGroupedCard(title = strings.receiverInfoHeader) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                shipment.receiverName,
+                                shipment.receiverName.ifBlank { "Consignee" },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.text,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 shipment.receiverPhone,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
                             )
                         }
@@ -569,79 +572,65 @@ fun AdminShipmentDetailScreen(
                 }
 
                 val resolvedEvents = remember(events, shipment.id, effectiveStatus, shipment.progress) {
-                    val baseList = if (events.isNotEmpty()) {
-                        events.filter { event ->
-                            when (effectiveStatus) {
-                                "assigned" -> event.type in listOf("assigned", "created")
-                                "accepted" -> event.type in listOf("assigned", "created", "accepted")
-                                "loading" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up")
-                                "transit" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit")
-                                "arriving" -> event.type in listOf("assigned", "created", "accepted", "loading", "loaded", "picked_up", "transit", "arriving", "arrived")
-                                "delivered" -> true
-                                else -> true
-                            }
-                        }
-                    } else {
-                        val baseTime = if (shipment.updatedAt > 0) shipment.updatedAt else System.currentTimeMillis()
-                        val list = mutableListOf<com.example.data.local.ShipmentEventEntity>()
-                        // 1. Dispatch & Driver Assignment
+                    val baseTime = if (shipment.updatedAt > 0) shipment.updatedAt else System.currentTimeMillis()
+                    val byType = events.associateBy { it.type }
+                    val list = mutableListOf<com.example.data.local.ShipmentEventEntity>()
+                    // 1. Dispatch & Driver Assignment
+                    list.add(
+                        byType["assigned"] ?: byType["created"] ?: com.example.data.local.ShipmentEventEntity(
+                            shipmentId = shipment.id,
+                            type = "assigned",
+                            text = "${shipment.originCity} Logistics Terminal — Load assigned to ${shipment.driverName ?: "Driver"} (${shipment.truckPlate ?: "KL-07-CD-5678"})",
+                            timestampMs = baseTime - 14_400_000L,
+                        )
+                    )
+                    // 2. Loading
+                    if (effectiveStatus in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
                         list.add(
-                            com.example.data.local.ShipmentEventEntity(
+                            byType["loading"] ?: byType["loaded"] ?: byType["picked_up"] ?: com.example.data.local.ShipmentEventEntity(
                                 shipmentId = shipment.id,
-                                type = "assigned",
-                                text = "${shipment.originCity} Logistics Terminal — Load assigned to ${shipment.driverName ?: "Driver"} (${shipment.truckPlate ?: "KL-07-CD-5678"})",
-                                timestampMs = baseTime - 14_400_000L,
+                                type = "loading",
+                                text = "Cargo loaded (${shipment.cargoTitle}, ${shipment.weightTons} T) at ${shipment.originCity} Hub",
+                                timestampMs = baseTime - 10_800_000L,
                             )
                         )
-                        // 2. Loading
-                        if (effectiveStatus in listOf("accepted", "loading", "transit", "arriving", "delivered")) {
-                            list.add(
-                                com.example.data.local.ShipmentEventEntity(
-                                    shipmentId = shipment.id,
-                                    type = "loading",
-                                    text = "Cargo loaded (${shipment.cargoTitle}, ${shipment.weightTons} T) at ${shipment.originCity} Hub",
-                                    timestampMs = baseTime - 10_800_000L,
-                                )
-                            )
-                        }
-                        // 3. Transit / En route
-                        if (effectiveStatus in listOf("transit", "arriving", "delivered")) {
-                            val percent = (shipment.progress * 100).toInt()
-                            val coveredKm = (shipment.totalDistanceKm * shipment.progress).toInt()
-                            list.add(
-                                com.example.data.local.ShipmentEventEntity(
-                                    shipmentId = shipment.id,
-                                    type = "transit",
-                                    text = "In Transit on National Freight Corridor (${percent}% completed · ${coveredKm} km covered)",
-                                    timestampMs = baseTime - 3_600_000L,
-                                )
-                            )
-                        }
-                        // 4. Arrived at Destination (Only if effectiveStatus is arriving or delivered)
-                        if (effectiveStatus in listOf("arriving", "delivered")) {
-                            list.add(
-                                com.example.data.local.ShipmentEventEntity(
-                                    shipmentId = shipment.id,
-                                    type = "arriving",
-                                    text = "Arrived at ${shipment.destCity} Terminal destination gate",
-                                    timestampMs = baseTime - 600_000L,
-                                )
-                            )
-                        }
-                        // 5. Delivered
-                        if (effectiveStatus == "delivered") {
-                            list.add(
-                                com.example.data.local.ShipmentEventEntity(
-                                    shipmentId = shipment.id,
-                                    type = "delivered",
-                                    text = "Freight delivered & consignee OTP verified (${shipment.receiverName})",
-                                    timestampMs = baseTime,
-                                )
-                            )
-                        }
-                        list
                     }
-                    baseList
+                    // 3. Transit / En route
+                    if (effectiveStatus in listOf("transit", "arriving", "delivered")) {
+                        val percent = (shipment.progress * 100).toInt().coerceIn(0, 100)
+                        val coveredKm = (shipment.totalDistanceKm * shipment.progress).toInt()
+                        list.add(
+                            byType["transit"] ?: com.example.data.local.ShipmentEventEntity(
+                                shipmentId = shipment.id,
+                                type = "transit",
+                                text = "In Transit on National Freight Corridor (${percent}% completed · ${coveredKm} km covered)",
+                                timestampMs = baseTime - 3_600_000L,
+                            )
+                        )
+                    }
+                    // 4. Arrived at Destination
+                    if (effectiveStatus in listOf("arriving", "delivered")) {
+                        list.add(
+                            byType["arriving"] ?: byType["arrived"] ?: com.example.data.local.ShipmentEventEntity(
+                                shipmentId = shipment.id,
+                                type = "arriving",
+                                text = "Arrived at ${shipment.destCity} Terminal destination gate",
+                                timestampMs = baseTime - 600_000L,
+                            )
+                        )
+                    }
+                    // 5. Delivered
+                    if (effectiveStatus == "delivered") {
+                        list.add(
+                            byType["delivered"] ?: com.example.data.local.ShipmentEventEntity(
+                                shipmentId = shipment.id,
+                                type = "delivered",
+                                text = "Freight delivered & consignee OTP verified (${shipment.receiverName})",
+                                timestampMs = baseTime,
+                            )
+                        )
+                    }
+                    list
                 }
 
                 VahanTimeline(events = resolvedEvents)
@@ -725,6 +714,7 @@ fun AdminShipmentDetailScreen(
                         value = reasonInput,
                         onValueChange = { reasonInput = it },
                         placeholder = { Text("Cancellation reason") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true),
                         modifier = Modifier.fillMaxWidth().testTag("cancel_reason_input"),
                     )
                 }

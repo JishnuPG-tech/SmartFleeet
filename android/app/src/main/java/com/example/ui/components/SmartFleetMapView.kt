@@ -60,6 +60,8 @@ private fun buildMapHtml(
     destLng: Double,
     originCity: String,
     destCity: String,
+    liveLat: Double,
+    liveLng: Double,
     progressRatio: Float,
     truckPlate: String,
     progressPercent: Int,
@@ -312,8 +314,8 @@ private fun buildMapHtml(
         lineJoin: 'round'
       }).addTo(mapInstance);
 
-      // Initial truck position on the baseline corridor
-      var initialTruckPos = getPointAlongRoute(baselinePoints, progressRatio);
+      // Initial truck position from exact live GPS coordinates
+      var initialTruckPos = [$liveLat, $liveLng];
 
       var truckIcon = L.divIcon({
         className: 'live-truck-wrapper',
@@ -443,6 +445,8 @@ fun SmartFleetMapView(
             destLng = destLng,
             originCity = originCity,
             destCity = destCity,
+            liveLat = liveTruckLat,
+            liveLng = liveTruckLng,
             progressRatio = progress,
             truckPlate = truckPlate,
             progressPercent = progressPct,
