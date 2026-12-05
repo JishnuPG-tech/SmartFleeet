@@ -564,12 +564,15 @@ class SmartFleetRepository(
             shipment.progress
         }
 
+        val activeStatuses = listOf("transit", "in_transit", "loading", "arriving", "reached_drop", "accepted")
+        val isTripActive = shipment.status in activeStatuses
+
         dao.updateShipment(
             shipment.copy(
                 lastLat = lat,
                 lastLng = lng,
                 lastSpeedKmh = speedKmh,
-                progress = if (shipment.status == "transit") maxOf(shipment.progress, computedProgress) else shipment.progress,
+                progress = if (isTripActive) maxOf(shipment.progress, computedProgress) else shipment.progress,
                 updatedAt = System.currentTimeMillis(),
             ),
         )

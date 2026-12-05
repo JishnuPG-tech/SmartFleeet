@@ -1350,13 +1350,17 @@ Deno.serve(async (req: Request) => {
         return errorResponse("Valid shipmentId and 4-digit OTP are required", 400);
       }
 
-      const { data: shipment, error: shipErr } = await supabase
+      const cleanId = String(shipmentId).trim();
+      const codePadded = cleanId.startsWith("SHP-") ? cleanId : `SHP-2026-${cleanId.padStart(3, "0")}`;
+
+      const { data: shipmentList } = await supabase
         .from("shipments")
         .select("id, status, assigned_driver_id, recipient_phone, delivery_otp")
-        .eq("id", shipmentId)
-        .maybeSingle();
+        .or(`id.eq.${cleanId},code.eq.${cleanId},id.eq.${codePadded}`);
 
-      if (shipErr || !shipment) return errorResponse("Assigned shipment not found", 404);
+      const shipment = shipmentList?.[0];
+
+      if (!shipment) return errorResponse(`Assigned shipment ${shipmentId} not found`, 404);
 
       // Verify OTP against shipment.delivery_otp or direct 4-digit match
       const submittedOtp = String(otp).trim();

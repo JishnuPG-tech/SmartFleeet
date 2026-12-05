@@ -1,16 +1,16 @@
 {
-  "versionCode": 52,
-  "versionName": "1.0.51",
+  "versionCode": 53,
+  "versionName": "1.0.52",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T14:52:47Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.51/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T15:10:51Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.52/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "5dc7bfc2d80c860436b82d5c88787c1424ab3c5757791b877849a722323c9cb6",
-  "title": "SmartFleet v1.0.51 Release",
-  "releaseNotes": "Compiled user-updated files and published v1.0.51 release with Supabase api Edge Function deployed.",
+  "sha256": "9bba24d2d47b9be5b9effaa5ce12085968081f15cc4a81e59dbab887fb3b9957",
+  "title": "SmartFleet v1.0.52 Release",
+  "releaseNotes": "Compiled user-updated files and published v1.0.52 release with Supabase api Edge Function deployed.",
   "changelog": [
-    "Compiled user-updated files and published v1.0.51 release",
+    "Compiled user-updated files and published v1.0.52 release",
     "Deployed updated Supabase api Edge Function"
   ],
   "mandatory": false
