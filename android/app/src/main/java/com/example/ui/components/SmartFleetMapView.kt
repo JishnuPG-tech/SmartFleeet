@@ -367,11 +367,13 @@ private fun buildMapHtml(
               lineJoin: 'round'
             }).addTo(mapInstance);
 
-            // Snap the truck marker EXACTLY onto the real highway path
-            var exactRoadPoint = getPointAlongRoute(coords, progressRatio);
-            if (exactRoadPoint && truckMarker) {
-              truckMarker.setLatLng(exactRoadPoint);
+            // Keep truck marker at the EXACT 100% accurate live GPS coordinates ($liveLat, $liveLng)
+            if (truckMarker) {
+              truckMarker.setLatLng([$liveLat, $liveLng]);
             }
+
+            // Fit map bounds to show origin, destination AND exact live driver location (e.g. Palakkad)
+            mapInstance.fitBounds(L.latLngBounds([startPt, endPt, [$liveLat, $liveLng]]), { padding: [36, 36], maxZoom: 13 });
 
             mapInstance.fitBounds(routePoly.getBounds(), { padding: [36, 36], maxZoom: 13 });
           }
