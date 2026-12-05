@@ -7,6 +7,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -178,109 +180,7 @@ fun DriverTripsScreen(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Show GPS Disabled Banner if hardware GPS toggle is OFF during active trip
-            if (activeTransitTrip != null && !isGpsHardwareEnabled) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.brand.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, colors.brand.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.GpsFixed,
-                                contentDescription = null,
-                                tint = colors.brand,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Location Services Disabled",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.text,
-                                )
-                                Text(
-                                    text = "Turn on GPS in phone settings for 100% accurate live trip tracking.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            VahanButton(
-                                text = "Enable",
-                                style = VahanButtonStyle.PRIMARY,
-                                onClick = {
-                                    runCatching {
-                                        val intent = Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
-                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                        }
-                                        context.startActivity(intent)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Show Location Permission Prompt only if missing
-            if (activeTransitTrip != null && !hasLocationPermission) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.statusWaitingSoft,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.GpsFixed,
-                                    contentDescription = null,
-                                    tint = colors.statusWaiting,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Enable GPS for navigation tracking",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.text,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            TextButton(
-                                onClick = {
-                                    locationPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.testTag("enable_gps_button"),
-                            ) {
-                                Text(strings.btnEnableGps, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-            }
+            // High-priority Alert Banner for newly assigned tasks
 
             // High-priority Alert Banner for newly assigned tasks
             if (newJobs.isNotEmpty() && selectedSegment != 0) {
@@ -558,16 +458,6 @@ private fun DriverShipmentCard(
             shipment.originCity.ifBlank { shipment.originCode },
             shipment.destCity.ifBlank { shipment.destCode }
         )
-        KeralaRouteCorridor(
-            originCode = resolvedOrigin.code,
-            originCity = resolvedOrigin.name,
-            destCode = resolvedDest.code,
-            destCity = resolvedDest.name,
-            progress = shipment.progress,
-            distanceKm = shipment.totalDistanceKm,
-        )
-
-        Spacer(Modifier.height(8.dp))
 
         val localizedCargo = if (strings.isMalayalam) {
             when (shipment.cargoTitle) {
@@ -578,17 +468,96 @@ private fun DriverShipmentCard(
             }
         } else shipment.cargoTitle
 
-        // Structured Cargo, Weight & Consignee Details
+        // Single Unified Large Route Corridor & Cargo Details Component
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             color = colors.surfaceHighlight,
             border = BorderStroke(1.dp, colors.divider),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Route Corridor Section (Large COK ➔ KKD)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = resolvedOrigin.code,
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 24.sp),
+                            color = colors.brand,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = resolvedOrigin.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textSecondary,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    ) {
+                        Text(
+                            text = "${shipment.totalDistanceKm} km",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.text,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${(shipment.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.brand,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        Text(
+                            text = resolvedDest.code,
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 24.sp),
+                            color = colors.text,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = resolvedDest.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textSecondary,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+
+                // Progress Bar Line
+                val animatedProgress by animateFloatAsState(
+                    targetValue = shipment.progress.coerceIn(0f, 1f),
+                    label = "corridorProgress",
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.surfaceElevated),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animatedProgress)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(colors.brand)
+                    )
+                }
+
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.6f), thickness = 1.dp)
+
                 // Row 1: Cargo details
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -597,13 +566,13 @@ private fun DriverShipmentCard(
                 ) {
                     Text(
                         text = "Cargo details",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = colors.textSecondary,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = localizedCargo,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = colors.text,
                         fontWeight = FontWeight.Bold,
                     )
@@ -619,13 +588,13 @@ private fun DriverShipmentCard(
                 ) {
                     Text(
                         text = "Consignee phone",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = colors.textSecondary,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (shipment.receiverPhone.startsWith("+")) shipment.receiverPhone else "+91 ${shipment.receiverPhone}",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = colors.brand,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { onCallReceiver() },
@@ -642,7 +611,7 @@ private fun DriverShipmentCard(
                 ) {
                     Text(
                         text = "Weight",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = colors.textSecondary,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -652,10 +621,10 @@ private fun DriverShipmentCard(
                     ) {
                         Text(
                             text = "${shipment.weightTons} T",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             color = colors.brand,
                             fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }
