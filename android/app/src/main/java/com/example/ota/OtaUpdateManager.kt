@@ -170,10 +170,9 @@ object OtaUpdateManager {
     ) = withContext(Dispatchers.IO) {
         try {
             _downloadProgress.value = 0.01f
-            val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: File(context.filesDir, "updates").apply { mkdirs() }
+            val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
             val fileName = "smartfleet-v${info.versionName}.apk"
-            val destFile = File(downloadDir, fileName)
+            val destFile = File(updateDir, fileName)
 
             if (destFile.exists() && destFile.length() > 10 * 1024 * 1024 && verifySha256(destFile, info.sha256)) {
                 _downloadProgress.value = 1.0f
@@ -183,46 +182,52 @@ object OtaUpdateManager {
             }
             if (destFile.exists()) destFile.delete()
 
-            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val request = DownloadManager.Request(Uri.parse(info.apkUrl))
-                .setTitle("SmartFleet v${info.versionName}")
-                .setDescription("Downloading enterprise update...")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+            val tmpFile = File(updateDir, "$fileName.tmp")
+            if (tmpFile.exists()) tmpFile.delete()
 
-            val downloadId = dm.enqueue(request)
-            var downloading = true
-            while (downloading) {
-                val query = DownloadManager.Query().setFilterById(downloadId)
-                dm.query(query).use { cursor ->
-                    if (cursor != null && cursor.moveToFirst()) {
-                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                        val bytesDownloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        val bytesTotal = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                        if (bytesTotal > 0) {
-                            _downloadProgress.value = (bytesDownloaded.toFloat() / bytesTotal.toFloat()).coerceIn(0.01f, 0.99f)
-                        }
-                        when (status) {
-                            DownloadManager.STATUS_SUCCESSFUL -> downloading = false
-                            DownloadManager.STATUS_FAILED -> {
-                                val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                                throw IllegalStateException("Download failed (reason $reason)")
+            val client = okhttp3.OkHttpClient.Builder()
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+
+            val request = okhttp3.Request.Builder()
+                .url(info.apkUrl)
+                .header("User-Agent", "SmartFleet-OTA/1.0")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("HTTP ${response.code}: ${response.message}")
+                }
+                val body = response.body ?: throw IllegalStateException("Empty response body")
+                val totalBytes = body.contentLength()
+                var downloadedBytes = 0L
+
+                body.byteStream().use { input ->
+                    java.io.FileOutputStream(tmpFile).use { output ->
+                        val buffer = ByteArray(16384)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            output.write(buffer, 0, read)
+                            downloadedBytes += read
+                            if (totalBytes > 0) {
+                                _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
                             }
                         }
                     }
                 }
-                if (downloading) delay(300)
             }
 
-            if (!destFile.exists() || destFile.length() < 1024 * 1024) {
+            if (!tmpFile.exists() || tmpFile.length() < 1024 * 1024) {
                 throw IllegalStateException("Downloaded APK is incomplete")
             }
-            if (!verifySha256(destFile, info.sha256)) {
-                destFile.delete()
+            if (!verifySha256(tmpFile, info.sha256)) {
+                tmpFile.delete()
                 throw IllegalStateException("APK integrity check (SHA-256) failed")
             }
+            tmpFile.renameTo(destFile)
 
             _downloadProgress.value = 1.0f
             _downloadedFile.value = destFile
