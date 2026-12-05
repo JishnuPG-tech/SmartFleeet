@@ -1,16 +1,17 @@
 {
-  "versionCode": 54,
-  "versionName": "1.0.53",
+  "versionCode": 55,
+  "versionName": "1.0.54",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T15:25:49Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.53/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T15:33:21Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.54/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "b6fb15c082f65676e36f70173d704c2f90612f1e8e53235f9641840bb4f83c35",
-  "title": "SmartFleet v1.0.53 PackageInstaller Session OTA",
-  "releaseNotes": "Fixed OTA 'package appears to be invalid' by using Android's PackageInstaller Session API.",
+  "sha256": "04d7a6015f937b3931a79a11961f8921f2fb741faa38d7a1ac8743ae57fba3c0",
+  "title": "SmartFleet v1.0.54 Self-Healing POD & Edge Sync",
+  "releaseNotes": "Self-healing POST /proof_of_delivery Edge Function deployed and v1.0.54 APK released.",
   "changelog": [
-    "Replaced FileProvider ACTION_VIEW with Android PackageInstaller Session API for reliable in-app OTA installs"
+    "Self-healing POST /proof_of_delivery Edge Function deployed to Supabase",
+    "Published v1.0.54 release APK"
   ],
   "mandatory": false
 }
