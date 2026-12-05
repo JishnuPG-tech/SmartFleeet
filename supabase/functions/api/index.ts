@@ -1398,12 +1398,26 @@ Deno.serve(async (req: Request) => {
         { onConflict: "shipment_id" }
       ).select().maybeSingle();
 
-      // 3. Ensure shipment status is updated to 'delivered' across ALL matching identifiers (id, code, cleanId, targetShipmentId, codePadded)
+      // 3. Update shipment status to 'delivered' across PostgreSQL shipments and drivers tables
+      const nowIso = new Date().toISOString();
       await supabase.from("shipments").update({
         status: "delivered",
         current_milestone: "delivered",
-        updated_at: new Date().toISOString(),
-      }).or(`id.eq.${targetShipmentId},code.eq.${targetShipmentId},id.eq.${cleanId},code.eq.${cleanId},id.eq.${codePadded},code.eq.${codePadded}`);
+        updated_at: nowIso,
+      }).eq("id", targetShipmentId);
+
+      if (cleanId !== targetShipmentId) {
+        await supabase.from("shipments").update({
+          status: "delivered",
+          current_milestone: "delivered",
+          updated_at: nowIso,
+        }).eq("code", cleanId);
+      }
+
+      await supabase.from("drivers").update({
+        status: "active",
+        availability: "available",
+      }).eq("user_id", user.sub);
 
       // 4. Dispatch FCM Push Notification to Admins
       const { data: admins } = await supabase.from("users").select("id").in("role", ["dispatcher", "super_admin", "admin"]);

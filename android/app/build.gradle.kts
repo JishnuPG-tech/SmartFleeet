@@ -20,8 +20,8 @@ android {
     applicationId = "com.aistudio.smartfleet.vhnklx"
     minSdk = 24
     targetSdk = 34
-    versionCode = 57
-    versionName = "1.0.56"
+    versionCode = 58
+    versionName = "1.0.57"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

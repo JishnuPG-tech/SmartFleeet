@@ -1,16 +1,16 @@
 {
-  "versionCode": 57,
-  "versionName": "1.0.56",
+  "versionCode": 58,
+  "versionName": "1.0.57",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T16:04:21Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.56/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T16:34:28Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.57/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "4f00a5a39192ed0a272b5835630fc128c5a2170a1a127b354b959469b824cf42",
-  "title": "SmartFleet v1.0.56 OTA Install Fix",
-  "releaseNotes": "Fixed OTA Install button doing nothing by exporting PackageInstaller status receiver on Android 13+.",
+  "sha256": "2c84e6c81a2a0172bb70b9bfb7584adb4de0d77f13a63efda2fc799e468d0ae4",
+  "title": "SmartFleet v1.0.57 Release",
+  "releaseNotes": "Compiled user-updated SmartFleet files and published v1.0.57 release.",
   "changelog": [
-    "Fixed OTA Install button by using RECEIVER_EXPORTED for PackageInstaller status callback"
+    "Compiled user-updated SmartFleet files and published v1.0.57 release"
   ],
   "mandatory": false
 }

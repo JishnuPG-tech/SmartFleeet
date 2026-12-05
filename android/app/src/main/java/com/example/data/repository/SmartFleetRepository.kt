@@ -670,7 +670,9 @@ class SmartFleetRepository(
                 else -> 0.0f
             }
 
-            val existing = dao.getShipmentById(remote.id) ?: dao.getShipmentByCode(remote.id) ?: dao.getShipmentByCode(remote.id.takeLast(4))
+            val existing = dao.getShipmentById(remote.id)
+                ?: dao.getShipmentByCode(remote.id)
+                ?: dao.getShipmentByCode(remote.id.takeLast(4))
             if (existing != null) {
                 // DO NOT overwrite locally delivered shipment back to active status
                 if (existing.status == "delivered" && remoteStatus != "delivered") {
