@@ -625,7 +625,14 @@ class SmartFleetRepository(
         if (authTokenProvider().isNullOrBlank()) return@withContext
         val response = api.fetchShipments()
         if (!response.isSuccessful) throw IOException("Shipment sync failed (${response.code()}).")
-        for (remote in response.body().orEmpty()) {
+        val remoteShipments = response.body().orEmpty()
+        val remoteIds = remoteShipments.map { it.id }
+        if (remoteIds.isEmpty()) {
+            dao.deleteAllShipments()
+        } else {
+            dao.deleteShipmentsNotIn(remoteIds)
+        }
+        for (remote in remoteShipments) {
             val existing = dao.getShipmentById(remote.id)
             if (existing != null) {
                 if (!existing.syncPending) {
