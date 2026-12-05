@@ -1,22 +1,26 @@
 package com.example.ota
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 data class UpdateInfo(
     val versionCode: Int,
@@ -25,6 +29,7 @@ data class UpdateInfo(
     val apkUrl: String,
     val changelog: List<String> = emptyList(),
     val apkSizeMb: String = "17.8",
+    val sha256: String = "",
 )
 
 object OtaUpdateManager {
@@ -64,8 +69,8 @@ object OtaUpdateManager {
                 return false
             }
 
-            // 1. Check version.json
-            val rawJson = fetchUrlText(VERSION_JSON_URL)
+            // 1. Check version.json (cache-busted)
+            val rawJson = fetchUrlText("$VERSION_JSON_URL?t=${System.currentTimeMillis()}")
             if (rawJson != null) {
                 val json = JSONObject(rawJson)
                 val remoteCode = json.optInt("versionCode", 0)
@@ -73,6 +78,7 @@ object OtaUpdateManager {
                 val notes = json.optString("releaseNotes", "SmartFleet Enterprise Release")
                 val apkUrl = json.optString("apkUrl", "")
                 val apkSizeMb = json.optString("apkSizeMb", "17.8")
+                val sha256 = json.optString("sha256", "")
 
                 val changelogList = mutableListOf<String>()
                 val changelogArr = json.optJSONArray("changelog")
@@ -104,6 +110,7 @@ object OtaUpdateManager {
                         apkUrl = apkUrl,
                         changelog = changelogList,
                         apkSizeMb = apkSizeMb,
+                        sha256 = sha256,
                     )
                 }
             }
@@ -163,54 +170,59 @@ object OtaUpdateManager {
     ) = withContext(Dispatchers.IO) {
         try {
             _downloadProgress.value = 0.01f
-            val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
-            val destFile = File(updateDir, "smartfleet-v${info.versionName}.apk")
+            val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.filesDir, "updates").apply { mkdirs() }
+            val fileName = "smartfleet-v${info.versionName}.apk"
+            val destFile = File(downloadDir, fileName)
 
-            if (destFile.exists() && destFile.length() > 10 * 1024 * 1024) {
+            if (destFile.exists() && destFile.length() > 10 * 1024 * 1024 && verifySha256(destFile, info.sha256)) {
                 _downloadProgress.value = 1.0f
                 _downloadedFile.value = destFile
                 withContext(Dispatchers.Main) { onSuccess(destFile) }
                 return@withContext
             }
+            if (destFile.exists()) destFile.delete()
 
-            val tmpFile = File(updateDir, "smartfleet-v${info.versionName}.apk.tmp")
-            val client = okhttp3.OkHttpClient.Builder()
-                .followRedirects(true)
-                .followSslRedirects(true)
-                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(info.apkUrl))
+                .setTitle("SmartFleet v${info.versionName}")
+                .setDescription("Downloading enterprise update...")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
 
-            val request = okhttp3.Request.Builder()
-                .url(info.apkUrl)
-                .header("User-Agent", "SmartFleet-OTA/1.0")
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IllegalStateException("HTTP ${response.code}: ${response.message}")
-                }
-                val body = response.body ?: throw IllegalStateException("Empty response body")
-                val totalBytes = body.contentLength()
-                var downloadedBytes = 0L
-
-                body.byteStream().use { input ->
-                    FileOutputStream(tmpFile).use { output ->
-                        val buffer = ByteArray(16384)
-                        var read: Int
-                        while (input.read(buffer).also { read = it } != -1) {
-                            output.write(buffer, 0, read)
-                            downloadedBytes += read
-                            if (totalBytes > 0) {
-                                _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
+            val downloadId = dm.enqueue(request)
+            var downloading = true
+            while (downloading) {
+                val query = DownloadManager.Query().setFilterById(downloadId)
+                dm.query(query).use { cursor ->
+                    if (cursor != null && cursor.moveToFirst()) {
+                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        val bytesDownloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val bytesTotal = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        if (bytesTotal > 0) {
+                            _downloadProgress.value = (bytesDownloaded.toFloat() / bytesTotal.toFloat()).coerceIn(0.01f, 0.99f)
+                        }
+                        when (status) {
+                            DownloadManager.STATUS_SUCCESSFUL -> downloading = false
+                            DownloadManager.STATUS_FAILED -> {
+                                val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                                throw IllegalStateException("Download failed (reason $reason)")
                             }
                         }
                     }
                 }
+                if (downloading) delay(300)
             }
 
-            if (destFile.exists()) destFile.delete()
-            tmpFile.renameTo(destFile)
+            if (!destFile.exists() || destFile.length() < 1024 * 1024) {
+                throw IllegalStateException("Downloaded APK is incomplete")
+            }
+            if (!verifySha256(destFile, info.sha256)) {
+                destFile.delete()
+                throw IllegalStateException("APK integrity check (SHA-256) failed")
+            }
 
             _downloadProgress.value = 1.0f
             _downloadedFile.value = destFile
@@ -227,6 +239,22 @@ object OtaUpdateManager {
                 }
             }
         }
+    }
+
+    private fun verifySha256(file: File, expectedHex: String): Boolean {
+        if (expectedHex.isBlank()) return true
+        return runCatching {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).use { fis ->
+                val buffer = ByteArray(16384)
+                var read: Int
+                while (fis.read(buffer).also { read = it } != -1) {
+                    digest.update(buffer, 0, read)
+                }
+            }
+            val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
+            actualHex.equals(expectedHex.trim(), ignoreCase = true)
+        }.getOrDefault(false)
     }
 
     fun promptInstall(context: Context, apkFile: File) {

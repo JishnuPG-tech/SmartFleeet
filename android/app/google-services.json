@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "133093497843",
+    "project_id": "smartfleet-e4eff",
+    "storage_bucket": "smartfleet-e4eff.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:133093497843:android:bc629efdc29b52d4f25086",
+        "android_client_info": {
+          "package_name": "com.aistudio.smartfleet.vhnklx"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9vpsm33AB849pdVJWZyQqmYFVr5oWJn0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

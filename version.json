@@ -1,19 +1,19 @@
 {
-  "versionCode": 34,
-  "versionName": "1.0.33",
+  "versionCode": 35,
+  "versionName": "1.0.34",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-04T16:10:00Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.33/smartfleet-vahan-release.apk",
-  "apkSize": 17872631,
-  "apkSizeMb": "17.0",
-  "sha256": "d1c6e64f07a92f25d70bc8065aafa53b45eb33f24c86c8cb331c15c4317c2fe4",
-  "title": "SmartFleet v1.0.20 Enterprise Driver Sync & Security Hardening",
-  "releaseNotes": "What changed in 1.0.20",
+  "releaseDate": "2026-12-05T04:38:00Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.34/smartfleet-vahan-release.apk",
+  "apkSize": 18177475,
+  "apkSizeMb": "17.3",
+  "sha256": "68119a1139fa9d4798e4481471051338284a253afcfe7b0c06c978ed2a327db8",
+  "title": "SmartFleet v1.0.34 Enterprise OTA, Direct POD, Job Highlight & Live GPS",
+  "releaseNotes": "Upgraded DownloadManager OTA with SHA-256 verification, direct POD code entry, highlighted new driver jobs, and real-time GPS map tracking.",
   "changelog": [
-    "Fail-fast duplicate phone, vehicle plate, and license checks on driver registration",
-    "Admin driver approval and rejection endpoints wired to authenticated Edge API",
-    "Server UUID alignment between Room DB and Supabase Edge Function",
-    "Bcrypt PIN hashing and admin RBAC enforcement on backend"
+    "Reimplemented OTA updates using Android DownloadManager with SHA-256 verification and cache-busted version checks",
+    "Direct POD delivery code entry (removed expensive SMS send gate) with Admin-visible POD code",
+    "Highlighted NEW JOB ASSIGNED card on Driver screen that smoothly transitions on Accept",
+    "Real-time dynamic GPS marker updates on Admin Leaflet map without WebView reload"
   ],
   "mandatory": false
 }

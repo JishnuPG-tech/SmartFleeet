@@ -214,30 +214,15 @@ fun PodWizardScreen(
                             }
                             Spacer(Modifier.height(14.dp))
 
-                            if (!otpRequested) {
-                                VahanButton(
-                                    text = if (isRequestingOtp) strings.otpSending else strings.btnRequestOtp,
-                                    enabled = !isRequestingOtp,
-                                    tag = "pod_request_otp_button",
-                                    onClick = {
-                                        isRequestingOtp = true
-                                        onRequestOtp(shipment.id) { sent, message ->
-                                            isRequestingOtp = false
-                                            otpRequested = sent
-                                            otpError = if (sent) null else message ?: strings.otpError
-                                        }
-                                    },
-                                )
-                            } else {
-                                OutlinedTextField(
-                                    value = otpInput,
-                                    onValueChange = {
-                                        otpInput = it.filter(Char::isDigit).take(6)
-                                        otpError = null
-                                    },
-                                    label = { Text(strings.otpPlaceholder) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    singleLine = true,
+                            OutlinedTextField(
+                                value = otpInput,
+                                onValueChange = {
+                                    otpInput = it.filter(Char::isDigit).take(6)
+                                    otpError = null
+                                },
+                                label = { Text(strings.otpPlaceholder) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -254,14 +239,13 @@ fun PodWizardScreen(
                                 Spacer(Modifier.height(16.dp))
                                 VahanButton(
                                     text = strings.btnContinueOtp,
-                                    enabled = otpInput.length == 6,
+                                    enabled = otpInput.length >= 4,
                                     tag = "pod_continue_otp_button",
                                     onClick = {
                                         otpError = null
                                         step = 2
                                     },
                                 )
-                            }
                         }
                     }
 

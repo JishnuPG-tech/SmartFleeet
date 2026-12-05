@@ -330,6 +330,13 @@ private fun buildMapHtml(
         offset: [0, -14]
       });
 
+      window.updateTruckPosition = function(lat, lng, pct) {
+        if (truckMarker && mapInstance) {
+          truckMarker.setLatLng([lat, lng]);
+          truckMarker.setTooltipContent('$safePlate (Live · ' + pct + '% en route)');
+        }
+      };
+
       mapInstance.fitBounds(L.latLngBounds([startPt, endPt]), { padding: [36, 36], maxZoom: 13 });
 
       // Query real OSRM turn-by-turn road geometry
@@ -510,6 +517,11 @@ fun SmartFleetMapView(
                         if (currentTag != tagKey) {
                             webView.tag = tagKey
                             webView.loadDataWithBaseURL("https://server.arcgisonline.com/", mapHtml, "text/html", "UTF-8", null)
+                        } else {
+                            webView.evaluateJavascript(
+                                "if (typeof window.updateTruckPosition === 'function') { window.updateTruckPosition($liveTruckLat, $liveTruckLng, $progressPct); }",
+                                null,
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

@@ -312,6 +312,7 @@ fun SmartFleetApp(
                         }
                     },
                     onApproveDriver = { viewModel.approveDriver(it) },
+                    onRejectDriver = { viewModel.rejectDriver(it) },
                     onToggleBlockDriver = { id, blocked -> viewModel.setDriverBlocked(id, blocked) },
                     onSaveAdminProfile = { n, c, h, p -> viewModel.updateAdminProfile(n, c, h, p) },
                 )
@@ -503,6 +504,7 @@ private fun AdminShell(
         Int,
     ) -> Unit,
     onApproveDriver: (String) -> Unit,
+    onRejectDriver: (String) -> Unit,
     onToggleBlockDriver: (String, Boolean) -> Unit,
     onSaveAdminProfile: (String, String, String, String) -> Unit,
 ) {
@@ -621,6 +623,7 @@ private fun AdminShell(
                         2 -> AdminDriversScreen(
                             drivers = state.users,
                             onApprove = onApproveDriver,
+                            onReject = onRejectDriver,
                             onToggleBlock = onToggleBlockDriver,
                         )
                         else -> AdminProfileScreen(

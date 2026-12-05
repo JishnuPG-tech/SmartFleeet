@@ -467,9 +467,13 @@ fun AdminShipmentDetailScreen(
                             color = if (shipment.status == "delivered") colors.brandLight else colors.surfaceHighlight,
                         ) {
                             Text(
-                                text = if (shipment.status == "delivered") "Recipient verified" else "Recipient verification required",
+                                text = when {
+                                    shipment.status == "delivered" -> "Recipient verified"
+                                    shipment.otp.isNotBlank() -> "POD Code: ${shipment.otp}"
+                                    else -> "Recipient verification required"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (shipment.status == "delivered") colors.brand else colors.textSecondary,
+                                color = if (shipment.status == "delivered" || shipment.otp.isNotBlank()) colors.brand else colors.textSecondary,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
