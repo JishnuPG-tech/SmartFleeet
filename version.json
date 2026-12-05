@@ -1,17 +1,16 @@
 {
-  "versionCode": 56,
-  "versionName": "1.0.55",
+  "versionCode": 57,
+  "versionName": "1.0.56",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T15:52:57Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.55/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T16:04:21Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.56/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "1e213d534f2623931a368291e9e5cfeb30de5e4ad8f2239149c8178f892367a8c4",
-  "title": "SmartFleet v1.0.55 Delivery State Guard",
-  "releaseNotes": "Fixed 92% status reversion loop on Driver and Admin screens with strict delivery state guard in SmartFleetRepository.",
+  "sha256": "4f00a5a39192ed0a272b5835630fc128c5a2170a1a127b354b959469b824cf42",
+  "title": "SmartFleet v1.0.56 OTA Install Fix",
+  "releaseNotes": "Fixed OTA Install button doing nothing by exporting PackageInstaller status receiver on Android 13+.",
   "changelog": [
-    "Fixed 92% status reversion loop after POD delivery confirmation",
-    "Published v1.0.55 release APK"
+    "Fixed OTA Install button by using RECEIVER_EXPORTED for PackageInstaller status callback"
   ],
   "mandatory": false
 }

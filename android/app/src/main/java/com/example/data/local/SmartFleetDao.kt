@@ -62,6 +62,9 @@ interface SmartFleetDao {
     @Query("SELECT * FROM shipments WHERE id = :id LIMIT 1")
     suspend fun getShipmentById(id: String): ShipmentEntity?
 
+    @Query("SELECT * FROM shipments WHERE code = :code LIMIT 1")
+    suspend fun getShipmentByCode(code: String): ShipmentEntity?
+
     @Query("SELECT COUNT(*) FROM shipments")
     suspend fun getShipmentCount(): Int
 

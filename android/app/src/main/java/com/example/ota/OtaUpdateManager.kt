@@ -391,7 +391,7 @@ object OtaUpdateManager {
                 }
                 val filter = android.content.IntentFilter(action)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                    context.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
                 } else {
                     context.applicationContext.registerReceiver(receiver, filter)
                 }

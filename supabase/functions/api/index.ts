@@ -1398,12 +1398,12 @@ Deno.serve(async (req: Request) => {
         { onConflict: "shipment_id" }
       ).select().maybeSingle();
 
-      // 3. Ensure shipment status is updated to 'delivered'
+      // 3. Ensure shipment status is updated to 'delivered' across ALL matching identifiers (id, code, cleanId, targetShipmentId, codePadded)
       await supabase.from("shipments").update({
         status: "delivered",
         current_milestone: "delivered",
         updated_at: new Date().toISOString(),
-      }).or(`id.eq.${targetShipmentId},code.eq.${targetShipmentId}`);
+      }).or(`id.eq.${targetShipmentId},code.eq.${targetShipmentId},id.eq.${cleanId},code.eq.${cleanId},id.eq.${codePadded},code.eq.${codePadded}`);
 
       // 4. Dispatch FCM Push Notification to Admins
       const { data: admins } = await supabase.from("users").select("id").in("role", ["dispatcher", "super_admin", "admin"]);
