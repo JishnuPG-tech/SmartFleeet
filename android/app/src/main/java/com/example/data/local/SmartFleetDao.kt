@@ -40,6 +40,12 @@ interface SmartFleetDao {
     @Query("DELETE FROM users WHERE role = 'driver'")
     suspend fun deleteAllDrivers()
 
+    @Query("DELETE FROM shipments WHERE driverId IS NOT NULL AND driverId NOT IN (:activeIds)")
+    suspend fun deleteShipmentsForDeletedDrivers(activeIds: List<String>)
+
+    @Query("DELETE FROM shipments WHERE driverId IS NOT NULL")
+    suspend fun deleteAllDriverShipments()
+
     @Update
     suspend fun updateUser(user: UserEntity)
 

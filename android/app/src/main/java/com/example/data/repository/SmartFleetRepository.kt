@@ -852,8 +852,10 @@ class SmartFleetRepository(
         val remoteIds = remoteDrivers.map { it.userId }
         if (remoteIds.isEmpty()) {
             dao.deleteAllDrivers()
+            dao.deleteAllDriverShipments()
         } else {
             dao.deleteDriversNotIn(remoteIds)
+            dao.deleteShipmentsForDeletedDrivers(remoteIds)
         }
         for (driver in remoteDrivers) {
             val mappedStatus = when (driver.status.lowercase()) {
