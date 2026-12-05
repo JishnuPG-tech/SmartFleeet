@@ -848,7 +848,14 @@ class SmartFleetRepository(
         val api = edgeApi ?: return@withContext
         val response = runCatching { api.getAllDrivers() }.getOrNull() ?: return@withContext
         if (!response.isSuccessful) return@withContext
-        for (driver in response.body().orEmpty()) {
+        val remoteDrivers = response.body().orEmpty()
+        val remoteIds = remoteDrivers.map { it.userId }
+        if (remoteIds.isEmpty()) {
+            dao.deleteAllDrivers()
+        } else {
+            dao.deleteDriversNotIn(remoteIds)
+        }
+        for (driver in remoteDrivers) {
             val mappedStatus = when (driver.status.lowercase()) {
                 "pending_verification", "pending" -> "pending"
                 "suspended", "blocked", "inactive" -> "blocked"

@@ -34,6 +34,12 @@ interface SmartFleetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertUsers(users: List<UserEntity>)
 
+    @Query("DELETE FROM users WHERE role = 'driver' AND id NOT IN (:activeIds)")
+    suspend fun deleteDriversNotIn(activeIds: List<String>)
+
+    @Query("DELETE FROM users WHERE role = 'driver'")
+    suspend fun deleteAllDrivers()
+
     @Update
     suspend fun updateUser(user: UserEntity)
 
