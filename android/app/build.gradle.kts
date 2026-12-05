@@ -20,8 +20,8 @@ android {
     applicationId = "com.aistudio.smartfleet.vhnklx"
     minSdk = 24
     targetSdk = 34
-    versionCode = 42
-    versionName = "1.0.41"
+    versionCode = 43
+    versionName = "1.0.42"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -97,6 +97,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
+  implementation("androidx.work:work-runtime-ktx:2.10.0")
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)
   // implementation(libs.accompanist.permissions)

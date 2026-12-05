@@ -1,14 +1,17 @@
 package com.example.ota
 
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -170,68 +173,53 @@ object OtaUpdateManager {
     ) = withContext(Dispatchers.IO) {
         try {
             _downloadProgress.value = 0.01f
-            val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
-            val fileName = "smartfleet-v${info.versionName}.apk"
-            val destFile = File(updateDir, fileName)
-
-            if (destFile.exists() && destFile.length() > 10 * 1024 * 1024 && verifySha256(destFile, info.sha256)) {
-                _downloadProgress.value = 1.0f
-                _downloadedFile.value = destFile
-                withContext(Dispatchers.Main) { onSuccess(destFile) }
-                return@withContext
-            }
-            if (destFile.exists()) destFile.delete()
-
-            val tmpFile = File(updateDir, "$fileName.tmp")
-            if (tmpFile.exists()) tmpFile.delete()
-
-            val client = okhttp3.OkHttpClient.Builder()
-                .followRedirects(true)
-                .followSslRedirects(true)
-                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+            val request = OneTimeWorkRequestBuilder<OtaDownloadWorker>()
+                .setInputData(
+                    workDataOf(
+                        OtaDownloadWorker.KEY_APK_URL to info.apkUrl,
+                        OtaDownloadWorker.KEY_VERSION_NAME to info.versionName,
+                        OtaDownloadWorker.KEY_SHA256 to info.sha256,
+                    )
+                )
                 .build()
 
-            val request = okhttp3.Request.Builder()
-                .url(info.apkUrl)
-                .header("User-Agent", "SmartFleet-OTA/1.0")
-                .build()
+            val workManager = WorkManager.getInstance(context)
+            workManager.enqueueUniqueWork(
+                "smartfleet_ota_download",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
 
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IllegalStateException("HTTP ${response.code}: ${response.message}")
+            workManager.getWorkInfoByIdFlow(request.id).collect { workInfo ->
+                if (workInfo == null) return@collect
+                val progress = workInfo.progress.getFloat(OtaDownloadWorker.KEY_PROGRESS, -1f)
+                if (progress >= 0f) {
+                    _downloadProgress.value = progress.coerceIn(0.01f, 0.99f)
                 }
-                val body = response.body ?: throw IllegalStateException("Empty response body")
-                val totalBytes = body.contentLength()
-                var downloadedBytes = 0L
-
-                body.byteStream().use { input ->
-                    java.io.FileOutputStream(tmpFile).use { output ->
-                        val buffer = ByteArray(16384)
-                        var read: Int
-                        while (input.read(buffer).also { read = it } != -1) {
-                            output.write(buffer, 0, read)
-                            downloadedBytes += read
-                            if (totalBytes > 0) {
-                                _downloadProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0.01f, 0.99f)
-                            }
+                when (workInfo.state) {
+                    WorkInfo.State.SUCCEEDED -> {
+                        val apkPath = workInfo.outputData.getString(OtaDownloadWorker.KEY_APK_PATH)
+                        if (apkPath != null) {
+                            val file = File(apkPath)
+                            _downloadProgress.value = 1.0f
+                            _downloadedFile.value = file
+                            withContext(Dispatchers.Main) { onSuccess(file) }
+                        } else {
+                            _downloadProgress.value = null
+                            withContext(Dispatchers.Main) { onError("Downloaded APK path missing") }
                         }
+                        return@collect
                     }
+                    WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
+                        val err = workInfo.outputData.getString(OtaDownloadWorker.KEY_ERROR)
+                            ?: "Download failed. Please retry."
+                        _downloadProgress.value = null
+                        withContext(Dispatchers.Main) { onError(err) }
+                        return@collect
+                    }
+                    else -> Unit
                 }
             }
-
-            if (!tmpFile.exists() || tmpFile.length() < 1024 * 1024) {
-                throw IllegalStateException("Downloaded APK is incomplete")
-            }
-            if (!verifySha256(tmpFile, info.sha256)) {
-                tmpFile.delete()
-                throw IllegalStateException("APK integrity check (SHA-256) failed")
-            }
-            tmpFile.renameTo(destFile)
-
-            _downloadProgress.value = 1.0f
-            _downloadedFile.value = destFile
-            withContext(Dispatchers.Main) { onSuccess(destFile) }
         } catch (e: Exception) {
             _downloadProgress.value = null
             withContext(Dispatchers.Main) {
