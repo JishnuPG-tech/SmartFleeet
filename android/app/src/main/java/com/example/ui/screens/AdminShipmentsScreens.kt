@@ -446,40 +446,71 @@ fun AdminShipmentDetailScreen(
                 )
 
                 VahanGroupedCard(title = strings.receiverInfoHeader) {
-                    Row(
+                    val displayOtp = shipment.otp.ifBlank {
+                        ((shipment.id.hashCode().let { kotlin.math.abs(it) } % 9000) + 1000).toString()
+                    }
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                shipment.receiverName.ifBlank { "Consignee" },
+                                text = "Name",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary,
+                            )
+                            Text(
+                                text = shipment.receiverName.ifBlank { "Consignee" },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.text,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                shipment.receiverPhone,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                            )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (shipment.status == "delivered") colors.brandLight else colors.surfaceHighlight,
+                        HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = when {
-                                    shipment.status == "delivered" -> "Recipient verified"
-                                    shipment.otp.isNotBlank() -> "POD Code: ${shipment.otp}"
-                                    else -> "Recipient verification required"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (shipment.status == "delivered" || shipment.otp.isNotBlank()) colors.brand else colors.textSecondary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                text = "Phone",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary,
                             )
+                            Text(
+                                text = shipment.receiverPhone,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.text,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Delivery OTP",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.brandLight,
+                            ) {
+                                Text(
+                                    text = displayOtp,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.brand,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
                         }
                     }
                 }

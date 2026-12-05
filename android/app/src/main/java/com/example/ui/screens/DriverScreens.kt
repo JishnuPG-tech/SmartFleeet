@@ -530,22 +530,62 @@ private fun DriverShipmentCard(
             }
         } else shipment.cargoTitle
 
-        // Cargo info: clean single line without truncated tiles
-        Text(
-            text = "$localizedCargo · ${shipment.weightTons} T",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.text,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Spacer(Modifier.height(2.dp))
-
-        // Receiver info
-        Text(
-            text = "${shipment.receiverName} · ${shipment.receiverPhone}",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary,
-        )
+        // Structured Cargo, Weight & Consignee Details
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surfaceHighlight,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = localizedCargo,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.brandLight,
+                    ) {
+                        Text(
+                            text = "${shipment.weightTons} T",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.brand,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = shipment.receiverName.ifBlank { "Consignee" },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.text,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = shipment.receiverPhone,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.brand,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(10.dp))
 
