@@ -654,26 +654,33 @@ class SmartFleetRepository(
             dao.deleteShipmentsNotIn(remoteIds)
         }
         for (remote in remoteShipments) {
+            val remoteStatus = when (remote.status.lowercase()) {
+                "loaded" -> "loading"
+                "in_transit" -> "transit"
+                "reached_drop" -> "arriving"
+                "reached_pickup" -> "accepted"
+                "rejected" -> "declined"
+                else -> remote.status.lowercase()
+            }
+            val remoteProgress = when (remoteStatus) {
+                "delivered" -> 1.0f
+                "arriving", "reached_drop" -> 0.92f
+                "transit", "in_transit" -> 0.50f
+                "loading", "loaded" -> 0.15f
+                else -> 0.0f
+            }
+
             val existing = dao.getShipmentById(remote.id)
             if (existing != null) {
+                // DO NOT overwrite locally delivered shipment back to active status
+                if (existing.status == "delivered" && remoteStatus != "delivered") {
+                    continue
+                }
                 if (!existing.syncPending) {
                     dao.updateShipment(
                         existing.copy(
-                            status = when (remote.status.lowercase()) {
-                            "loaded" -> "loading"
-                            "in_transit" -> "transit"
-                            "reached_drop" -> "arriving"
-                            "reached_pickup" -> "accepted"
-                            "rejected" -> "declined"
-                            else -> remote.status.lowercase()
-                        },
-                        progress = when (remote.status.lowercase()) {
-                            "delivered" -> 1.0f
-                            "arriving", "reached_drop" -> 0.92f
-                            "in_transit", "transit" -> 0.5f
-                            "loading", "loaded" -> 0.15f
-                            else -> 0.0f
-                        },
+                            status = remoteStatus,
+                            progress = if (remoteStatus == "delivered") 1.0f else maxOf(existing.progress, remoteProgress),
                             driverId = remote.assignedDriverId,
                             driverName = remote.assignedDriverName,
                             truckPlate = remote.assignedVehicleReg,

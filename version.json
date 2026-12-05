@@ -1,17 +1,17 @@
 {
-  "versionCode": 55,
-  "versionName": "1.0.54",
+  "versionCode": 56,
+  "versionName": "1.0.55",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T15:33:21Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.54/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T15:52:57Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.55/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "04d7a6015f937b3931a79a11961f8921f2fb741faa38d7a1ac8743ae57fba3c0",
-  "title": "SmartFleet v1.0.54 Self-Healing POD & Edge Sync",
-  "releaseNotes": "Self-healing POST /proof_of_delivery Edge Function deployed and v1.0.54 APK released.",
+  "sha256": "1e213d534f2623931a368291e9e5cfeb30de5e4ad8f2239149c8178f892367a8c4",
+  "title": "SmartFleet v1.0.55 Delivery State Guard",
+  "releaseNotes": "Fixed 92% status reversion loop on Driver and Admin screens with strict delivery state guard in SmartFleetRepository.",
   "changelog": [
-    "Self-healing POST /proof_of_delivery Edge Function deployed to Supabase",
-    "Published v1.0.54 release APK"
+    "Fixed 92% status reversion loop after POD delivery confirmation",
+    "Published v1.0.55 release APK"
   ],
   "mandatory": false
 }
