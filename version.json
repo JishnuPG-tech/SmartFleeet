@@ -1,17 +1,16 @@
 {
-  "versionCode": 53,
-  "versionName": "1.0.52",
+  "versionCode": 54,
+  "versionName": "1.0.53",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T15:10:51Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.52/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T15:25:49Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.53/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "9bba24d2d47b9be5b9effaa5ce12085968081f15cc4a81e59dbab887fb3b9957",
-  "title": "SmartFleet v1.0.52 Release",
-  "releaseNotes": "Compiled user-updated files and published v1.0.52 release with Supabase api Edge Function deployed.",
+  "sha256": "b6fb15c082f65676e36f70173d704c2f90612f1e8e53235f9641840bb4f83c35",
+  "title": "SmartFleet v1.0.53 PackageInstaller Session OTA",
+  "releaseNotes": "Fixed OTA 'package appears to be invalid' by using Android's PackageInstaller Session API.",
   "changelog": [
-    "Compiled user-updated files and published v1.0.52 release",
-    "Deployed updated Supabase api Edge Function"
+    "Replaced FileProvider ACTION_VIEW with Android PackageInstaller Session API for reliable in-app OTA installs"
   ],
   "mandatory": false
 }
