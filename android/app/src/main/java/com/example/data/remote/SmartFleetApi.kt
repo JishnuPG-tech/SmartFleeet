@@ -207,7 +207,8 @@ data class RemoteDriverStatusDto(
 interface SmartFleetEdgeApi {
     @GET("auth/driver-status")
     suspend fun getDriverStatus(
-        @Query("userId") userId: String,
+        @Query("userId") userId: String? = null,
+        @Query("phone") phone: String? = null,
     ): Response<RemoteDriverStatusDto>
     @GET("auth/check-availability")
     suspend fun checkAvailability(

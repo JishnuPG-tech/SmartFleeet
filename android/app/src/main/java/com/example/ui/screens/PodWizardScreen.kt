@@ -217,17 +217,17 @@ fun PodWizardScreen(
                             OutlinedTextField(
                                 value = otpInput,
                                 onValueChange = {
-                                    otpInput = it.filter(Char::isDigit).take(6)
+                                    otpInput = it.filter(Char::isDigit).take(4)
                                     otpError = null
                                 },
-                                label = { Text(strings.otpPlaceholder) },
+                                label = { Text("Enter 4-digit OTP") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                 singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("pod_otp_input"),
-                                )
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pod_otp_input"),
+                            )
                                 if (otpError != null) {
                                     Spacer(Modifier.height(8.dp))
                                     Text(

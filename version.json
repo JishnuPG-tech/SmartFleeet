@@ -1,16 +1,16 @@
 {
-  "versionCode": 50,
-  "versionName": "1.0.49",
+  "versionCode": 51,
+  "versionName": "1.0.50",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T13:45:49Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.49/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T14:18:22Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.50/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "274285925f066e8d543b7034f055639abb6e5ac5731ca3704e155b2d54852b50",
-  "title": "SmartFleet v1.0.49 Release",
-  "releaseNotes": "Compiled user-updated files and published v1.0.49 release.",
+  "sha256": "925dc36fffa8cf738650c4050d539444b869cf38dcfdaa11348536d47efa3a5c",
+  "title": "SmartFleet v1.0.50 Release",
+  "releaseNotes": "Compiled user-updated files and published v1.0.50 release.",
   "changelog": [
-    "Compiled user-updated files and published v1.0.49 release"
+    "Compiled user-updated files and published v1.0.50 release"
   ],
   "mandatory": false
 }

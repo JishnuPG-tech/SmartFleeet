@@ -257,8 +257,11 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun checkApprovalStatus(onStatus: (String) -> Unit) = viewModelScope.launch {
-        val id = uiState.value.preferences.loggedInUserId ?: return@launch
-        val freshStatus = repository.fetchDriverApprovalStatus(id)
+        val user = uiState.value.currentUser ?: repository.getUserById(uiState.value.preferences.loggedInUserId.orEmpty())
+        val id = user?.id ?: uiState.value.preferences.loggedInUserId ?: return@launch
+        val phone = user?.phone
+
+        val freshStatus = repository.fetchDriverApprovalStatus(id, phone)
         if (freshStatus == "active" || freshStatus == "available" || freshStatus == "approved") {
             repository.updateUserLocalStatus(id, "available")
             onStatus("available")

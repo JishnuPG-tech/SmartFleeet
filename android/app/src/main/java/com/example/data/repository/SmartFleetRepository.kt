@@ -244,10 +244,10 @@ class SmartFleetRepository(
         }
     }
 
-    suspend fun fetchDriverApprovalStatus(userId: String): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchDriverApprovalStatus(userId: String, phone: String? = null): String? = withContext(Dispatchers.IO) {
         val api = edgeApi ?: return@withContext dao.getUserById(userId)?.status
         runCatching {
-            val res = api.getDriverStatus(userId)
+            val res = api.getDriverStatus(userId = userId, phone = phone)
             if (res.isSuccessful) {
                 res.body()?.status
             } else {

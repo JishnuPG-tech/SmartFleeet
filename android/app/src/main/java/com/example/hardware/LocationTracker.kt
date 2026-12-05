@@ -36,6 +36,11 @@ class LocationTracker(context: Context) {
     @SuppressLint("MissingPermission")
     fun trackLiveLocation(intervalMs: Long = 4000L): Flow<GpsReading> = callbackFlow {
         fun emitLocation(loc: Location) {
+            val now = System.currentTimeMillis()
+            val ageMs = if (loc.time > 0L) now - loc.time else 0L
+            if (ageMs > 35_000L) return
+            if (loc.hasAccuracy() && loc.accuracy > 100f) return
+
             val speed = if (loc.hasSpeed()) (loc.speed * 3.6).toDouble() else 0.0
             trySend(
                 GpsReading(
@@ -44,15 +49,15 @@ class LocationTracker(context: Context) {
                     speedKmh = speed.coerceAtLeast(0.0),
                     heading = if (loc.hasBearing()) loc.bearing.toDouble() else 0.0,
                     accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 5f,
-                    timestampMs = if (loc.time > 0L) loc.time else System.currentTimeMillis(),
+                    timestampMs = if (loc.time > 0L) loc.time else now,
                 ),
             )
         }
 
         // 1. Google Play Services Fused Location Provider
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-            .setMinUpdateIntervalMillis(2000L)
-            .setWaitForAccurateLocation(false)
+            .setMinUpdateIntervalMillis(1500L)
+            .setWaitForAccurateLocation(true)
             .build()
 
         val fusedCallback = object : LocationCallback() {

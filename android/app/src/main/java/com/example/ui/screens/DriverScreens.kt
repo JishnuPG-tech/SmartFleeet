@@ -580,25 +580,71 @@ private fun DriverShipmentCard(
 
         // Structured Cargo, Weight & Consignee Details
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             color = colors.surfaceHighlight,
+            border = BorderStroke(1.dp, colors.divider),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Row 1: Cargo details
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
+                        text = "Cargo details",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
                         text = localizedCargo,
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.text,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+
+                // Row 2: Consignee phone
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Consignee phone",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (shipment.receiverPhone.startsWith("+")) shipment.receiverPhone else "+91 ${shipment.receiverPhone}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.brand,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onCallReceiver() },
+                    )
+                }
+
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
+
+                // Row 3: Weight
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Weight",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -606,31 +652,12 @@ private fun DriverShipmentCard(
                     ) {
                         Text(
                             text = "${shipment.weightTons} T",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             color = colors.brand,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
-                }
-                HorizontalDivider(color = colors.divider.copy(alpha = 0.5f), thickness = 0.5.dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = shipment.receiverName.ifBlank { "Consignee" },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.text,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = shipment.receiverPhone,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.brand,
-                        fontWeight = FontWeight.Bold,
-                    )
                 }
             }
         }

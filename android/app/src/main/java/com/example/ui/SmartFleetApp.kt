@@ -238,7 +238,9 @@ fun SmartFleetApp(
                     user = currentUser,
                     onCheckStatus = {
                         viewModel.checkApprovalStatus { status ->
-                            if (status == "pending") {
+                            if (status == "available" || status == "active" || status == "approved") {
+                                viewModel.emitMessage("Account Approved! Welcome to SmartFleet.")
+                            } else {
                                 viewModel.emitMessage("Still awaiting approval from Fleet Manager.")
                             }
                         }
