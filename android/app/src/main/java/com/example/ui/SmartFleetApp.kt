@@ -37,7 +37,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -369,6 +371,17 @@ private fun DriverShell(
         }
     }
 
+    val pendingDriverCount = state.users.count { it.role == "driver" && it.status == "pending" }
+    var driversTabSeenCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(selectedTab, pendingDriverCount) {
+        if (selectedTab == 2) {
+            driversTabSeenCount = pendingDriverCount
+        } else if (pendingDriverCount < driversTabSeenCount) {
+            driversTabSeenCount = pendingDriverCount
+        }
+    }
+    val showDriversBadge = pendingDriverCount > driversTabSeenCount && selectedTab != 2
+
     val tabs = listOf(
         NavTabItem(strings.tabTrip, Icons.Filled.LocalShipping, "nav_driver_trip"),
         NavTabItem(strings.tabProfile, Icons.Filled.Person, "nav_driver_profile"),
@@ -425,7 +438,17 @@ private fun DriverShell(
                             NavigationBarItem(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    if (idx == 2 && showDriversBadge) {
+                                        androidx.compose.material3.BadgedBox(
+                                            badge = { androidx.compose.material3.Badge(containerColor = colors.destructive) }
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                                 colors = NavigationBarItemDefaults.colors(
@@ -452,7 +475,17 @@ private fun DriverShell(
                             NavigationRailItem(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    if (idx == 2 && showDriversBadge) {
+                                        androidx.compose.material3.BadgedBox(
+                                            badge = { androidx.compose.material3.Badge(containerColor = colors.destructive) }
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                             )
@@ -513,6 +546,17 @@ private fun AdminShell(
     val admin = state.currentUser ?: return
     var selectedTab by remember { mutableIntStateOf(0) }
 
+    val pendingDriverCount = state.users.count { it.role == "driver" && it.status == "pending" }
+    var driversTabSeenCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(selectedTab, pendingDriverCount) {
+        if (selectedTab == 2) {
+            driversTabSeenCount = pendingDriverCount
+        } else if (pendingDriverCount < driversTabSeenCount) {
+            driversTabSeenCount = pendingDriverCount
+        }
+    }
+    val showDriversBadge = pendingDriverCount > driversTabSeenCount && selectedTab != 2
+
     val tabs = listOf(
         NavTabItem(strings.tabShipments, Icons.Filled.Layers, "nav_admin_shipments"),
         NavTabItem(strings.tabDispatch, Icons.Filled.AddCircle, "nav_admin_dispatch"),
@@ -571,7 +615,17 @@ private fun AdminShell(
                             NavigationBarItem(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    if (idx == 2 && showDriversBadge) {
+                                        androidx.compose.material3.BadgedBox(
+                                            badge = { androidx.compose.material3.Badge(containerColor = colors.destructive) }
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                                 colors = NavigationBarItemDefaults.colors(
@@ -598,7 +652,17 @@ private fun AdminShell(
                             NavigationRailItem(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    if (idx == 2 && showDriversBadge) {
+                                        androidx.compose.material3.BadgedBox(
+                                            badge = { androidx.compose.material3.Badge(containerColor = colors.destructive) }
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(tab.tag),
                             )

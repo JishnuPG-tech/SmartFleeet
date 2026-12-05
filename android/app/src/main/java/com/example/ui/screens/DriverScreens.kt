@@ -470,7 +470,6 @@ private fun DriverShipmentCard(
         shipment.status
     }
     val isArriving = effectiveStatus == "arriving"
-    val isNewJob = effectiveStatus in listOf("assigned", "pending")
     val displayTitle = shipment.driverName?.takeIf { it.isNotBlank() } ?: strings.driverActiveTrip
     VahanGroupedCard(
         title = displayTitle,
@@ -486,41 +485,8 @@ private fun DriverShipmentCard(
                 VahanStatusChip(status = effectiveStatus)
             }
         },
-        modifier = Modifier
-            .animateContentSize()
-            .then(
-                when {
-                    isNewJob -> Modifier.border(BorderStroke(2.dp, colors.brand), RoundedCornerShape(16.dp))
-                    isArriving -> Modifier.border(BorderStroke(1.5.dp, colors.brand), RoundedCornerShape(14.dp))
-                    else -> Modifier
-                }
-            ),
+        modifier = Modifier.animateContentSize(),
     ) {
-        if (isNewJob) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = colors.brand,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = "NEW JOB ASSIGNED",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.onBrand,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = "${shipment.cargoTitle} • ${shipment.weightTons}T • ₹${shipment.allowanceAmount} allowance",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onBrand.copy(alpha = 0.92f),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
         if (isArriving) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -759,7 +725,6 @@ private fun DriverShipmentCard(
             }
             baseList
         }
-        VahanTimeline(events = shipmentEvents)
     }
 }
 

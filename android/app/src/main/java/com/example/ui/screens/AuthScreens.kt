@@ -882,6 +882,12 @@ fun WaitingApprovalScreen(
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
+            LaunchedEffect(user.id) {
+                while (true) {
+                    kotlinx.coroutines.delay(4000)
+                    onCheckStatus()
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             // Column-by-column structured Driver Information Card

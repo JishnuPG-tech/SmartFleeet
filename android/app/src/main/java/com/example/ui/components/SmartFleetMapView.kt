@@ -319,7 +319,7 @@ private fun buildMapHtml(
 
       var truckIcon = L.divIcon({
         className: 'live-truck-wrapper',
-        html: '<div class=\"live-truck-pulse\"></div><div class=\"live-truck-badge\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"3\" width=\"15\" height=\"13\"></rect><polygon points=\"16 8 20 8 23 11 23 16 16 16 16 8\"></polygon><circle cx=\"5.5\" cy=\"18.5\" r=\"2.5\"></circle><circle cx=\"18.5\" cy=\"18.5\" r=\"2.5\"></circle></svg></div>',
+        html: '<div class=\"live-truck-pulse\"></div><div class=\"live-truck-badge\" style=\"width:14px;height:14px;border:2.5px solid #FFFFFF;box-shadow:0 0 8px rgba(16,185,129,0.7);\"></div>',
         iconSize: [44, 44],
         iconAnchor: [22, 22]
       });
