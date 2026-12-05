@@ -1,19 +1,16 @@
 {
-  "versionCode": 47,
-  "versionName": "1.0.46",
+  "versionCode": 48,
+  "versionName": "1.0.47",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T13:16:58Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.46/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-05T13:23:56Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.47/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "6b8a3901ed4f4277f23c50c4f45b358f3830c4f45b358f3830c308e6b1ac7fce598f40ba2de8e4",
-  "title": "SmartFleet v1.0.46 Release",
-  "releaseNotes": "Compiled user-updated files and published v1.0.46 release.",
+  "sha256": "8903e42cbe675bbe5838d294706deebe97f8d0b149b638bebdc27f609dd145e8",
+  "title": "SmartFleet v1.0.47 Release",
+  "releaseNotes": "Compiled user-updated files and published v1.0.47 release.",
   "changelog": [
-    "Reimplemented OTA updates using Android DownloadManager with SHA-256 verification and cache-busted version checks",
-    "Direct POD delivery code entry (removed expensive SMS send gate) with Admin-visible POD code",
-    "Highlighted NEW JOB ASSIGNED card on Driver screen that smoothly transitions on Accept",
-    "Real-time dynamic GPS marker updates on Admin Leaflet map without WebView reload"
+    "Compiled user-updated files and published v1.0.47 release"
   ],
   "mandatory": false
 }
