@@ -1,17 +1,17 @@
 {
-  "versionCode": 63,
-  "versionName": "1.0.62",
+  "versionCode": 64,
+  "versionName": "1.0.63",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-06T07:29:05Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.62/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-06T10:03:24Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.63/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "1a73ac43528e8d3f7b9b4c739ed35a47dc402b1eb7081932d4d0f587e7994c40",
-  "title": "SmartFleet v1.0.62 Release",
-  "releaseNotes": "Compiled latest updates and published v1.0.62 release with Supabase api Edge Function deployed.",
+  "sha256": "60c75367d90169c6000c6aa3ac36bdf399e589f4681c23c952e54636e402242a",
+  "title": "SmartFleet v1.0.63 Direct GitHub Releases OTA",
+  "releaseNotes": "Connected OtaUpdateManager directly to GitHub Releases API (releases/latest) to pull the latest .apk asset and prompt install.",
   "changelog": [
-    "Compiled latest updates and published v1.0.62 release",
-    "Deployed updated Supabase api Edge Function"
+    "Connected OtaUpdateManager directly to GitHub Releases API (releases/latest)",
+    "Published v1.0.63 release APK"
   ],
   "mandatory": false
 }

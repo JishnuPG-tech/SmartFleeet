@@ -72,85 +72,74 @@ object OtaUpdateManager {
                 return false
             }
 
-            // 1. Check version.json (cache-busted)
-            val rawJson = fetchUrlText("$VERSION_JSON_URL?t=${System.currentTimeMillis()}")
-            if (rawJson != null) {
-                val json = JSONObject(rawJson)
-                val remoteCode = json.optInt("versionCode", 0)
-                val remoteName = json.optString("versionName", "1.0.0")
-                val notes = json.optString("releaseNotes", "SmartFleet Enterprise Release")
-                val apkUrl = json.optString("apkUrl", "")
-                val apkSizeMb = json.optString("apkSizeMb", "17.8")
-                val sha256 = json.optString("sha256", "")
-
-                val changelogList = mutableListOf<String>()
-                val changelogArr = json.optJSONArray("changelog")
-                if (changelogArr != null) {
-                    for (i in 0 until changelogArr.length()) {
-                        changelogList.add(changelogArr.getString(i))
+            // 1. Check GitHub Releases API directly for the latest .apk asset
+            val ghJsonStr = fetchUrlText(GITHUB_LATEST_RELEASE_URL)
+            if (ghJsonStr != null) {
+                val gh = JSONObject(ghJsonStr)
+                val tagName = gh.optString("tag_name", "").removePrefix("v")
+                val body = gh.optString("body", "SmartFleet Enterprise Release")
+                val assets = gh.optJSONArray("assets")
+                var downloadUrl = ""
+                var sizeBytes = 0L
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.getJSONObject(i)
+                        if (asset.optString("name", "").endsWith(".apk")) {
+                            downloadUrl = asset.optString("browser_download_url", "")
+                            sizeBytes = asset.optLong("size", 0L)
+                            break
+                        }
                     }
                 }
-                if (changelogList.isEmpty()) {
-                    changelogList.addAll(
-                        listOf(
-                            "Real-time navigation corridor map with authentic road geometry & multi-hub routing",
-                            "Animated interactive milestone timeline with live transit flow & pulsating beacons",
-                            "Enterprise update screen with in-button download telemetry & SHA-256 validation",
-                            "Zero-black hardware accelerated logistics rendering engine",
-                            "Seamless multi-driver dispatch synchronization"
-                        )
-                    )
-                }
 
-                val newerCode = remoteCode > BuildConfig.VERSION_CODE
-                val newerName = isNewer(remoteName, BuildConfig.VERSION_NAME)
-
-                if ((newerCode || newerName) && apkUrl.isNotBlank()) {
+                if (isNewer(tagName, BuildConfig.VERSION_NAME) && downloadUrl.isNotBlank()) {
+                    val sizeMb = if (sizeBytes > 0L) String.format(java.util.Locale.US, "%.1f", sizeBytes / (1024.0 * 1024.0)) else "17.6"
                     result = UpdateInfo(
-                        versionCode = if (remoteCode > 0) remoteCode else (BuildConfig.VERSION_CODE + 1),
-                        versionName = remoteName,
-                        releaseNotes = notes,
-                        apkUrl = apkUrl,
-                        changelog = changelogList,
-                        apkSizeMb = apkSizeMb,
-                        sha256 = sha256,
+                        versionCode = BuildConfig.VERSION_CODE + 1,
+                        versionName = tagName,
+                        releaseNotes = body,
+                        apkUrl = downloadUrl,
+                        changelog = listOf(body.ifBlank { "SmartFleet v$tagName release" }),
+                        apkSizeMb = sizeMb,
                     )
                 }
             }
 
-            // 2. Fallback to GitHub Releases API if needed
+            // 2. Fallback to version.json (cache-busted) if GitHub API rate-limited
             if (result == null) {
-                val ghJsonStr = fetchUrlText(GITHUB_LATEST_RELEASE_URL)
-                if (ghJsonStr != null) {
-                    val gh = JSONObject(ghJsonStr)
-                    val tagName = gh.optString("tag_name", "").removePrefix("v")
-                    val body = gh.optString("body", "Enterprise bug fixes and performance improvements")
-                    val assets = gh.optJSONArray("assets")
-                    var downloadUrl = ""
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val asset = assets.getJSONObject(i)
-                            if (asset.optString("name", "").endsWith(".apk")) {
-                                downloadUrl = asset.optString("browser_download_url", "")
-                                break
-                            }
+                val rawJson = fetchUrlText("$VERSION_JSON_URL?t=${System.currentTimeMillis()}")
+                if (rawJson != null) {
+                    val json = JSONObject(rawJson)
+                    val remoteCode = json.optInt("versionCode", 0)
+                    val remoteName = json.optString("versionName", "1.0.0")
+                    val notes = json.optString("releaseNotes", "SmartFleet Enterprise Release")
+                    val apkUrl = json.optString("apkUrl", "")
+                    val apkSizeMb = json.optString("apkSizeMb", "17.6")
+                    val sha256 = json.optString("sha256", "")
+
+                    val changelogList = mutableListOf<String>()
+                    val changelogArr = json.optJSONArray("changelog")
+                    if (changelogArr != null) {
+                        for (i in 0 until changelogArr.length()) {
+                            changelogList.add(changelogArr.getString(i))
                         }
                     }
+                    if (changelogList.isEmpty()) {
+                        changelogList.add(notes)
+                    }
 
-                    if (isNewer(tagName, BuildConfig.VERSION_NAME) && downloadUrl.isNotBlank()) {
+                    val newerCode = remoteCode > BuildConfig.VERSION_CODE
+                    val newerName = isNewer(remoteName, BuildConfig.VERSION_NAME)
+
+                    if ((newerCode || newerName) && apkUrl.isNotBlank()) {
                         result = UpdateInfo(
-                            versionCode = BuildConfig.VERSION_CODE + 1,
-                            versionName = tagName,
-                            releaseNotes = body,
-                            apkUrl = downloadUrl,
-                            changelog = listOf(
-                                "Real-time navigation corridor map with authentic road geometry & multi-hub routing",
-                                "Animated interactive milestone timeline with live transit flow & pulsating beacons",
-                                "Enterprise update screen with in-button download telemetry & SHA-256 validation",
-                                "Zero-black hardware accelerated logistics rendering engine",
-                                "Seamless multi-driver dispatch synchronization"
-                            ),
-                            apkSizeMb = "17.8",
+                            versionCode = if (remoteCode > 0) remoteCode else (BuildConfig.VERSION_CODE + 1),
+                            versionName = remoteName,
+                            releaseNotes = notes,
+                            apkUrl = apkUrl,
+                            changelog = changelogList,
+                            apkSizeMb = apkSizeMb,
+                            sha256 = sha256,
                         )
                     }
                 }

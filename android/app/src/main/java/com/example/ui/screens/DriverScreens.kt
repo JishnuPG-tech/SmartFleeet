@@ -104,8 +104,15 @@ fun DriverTripsScreen(
     val colors = LocalVahanColors.current
     val strings = LocalAppStrings.current
 
-    val myShipments = remember(shipments, driver.id) {
-        shipments.filter { it.driverId == driver.id }
+    val myShipments = remember(shipments, driver.id, driver.phone, driver.name, driver.vehiclePlate) {
+        val cleanPhone = driver.phone.filter(Char::isDigit).takeLast(10)
+        shipments.filter { shipment ->
+            val shipDrvId = shipment.driverId.orEmpty()
+            val matchId = shipDrvId.isNotBlank() && (shipDrvId == driver.id || (cleanPhone.isNotBlank() && shipDrvId.contains(cleanPhone)))
+            val matchName = driver.name.isNotBlank() && shipment.driverName.equals(driver.name, ignoreCase = true)
+            val matchPlate = driver.vehiclePlate.isNotBlank() && shipment.truckPlate.equals(driver.vehiclePlate, ignoreCase = true)
+            matchId || matchName || matchPlate
+        }
     }
     val newJobs = remember(myShipments) { myShipments.filter { it.status == "assigned" } }
     val activeTrips = remember(myShipments) {
