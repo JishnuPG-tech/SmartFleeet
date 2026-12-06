@@ -142,10 +142,7 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
                         )
                     }
                 }.onFailure { err ->
-                    if (err.message?.contains("401") == true || err.message?.contains("Authentication required") == true) {
-                        logout()
-                        emitMessage("Session expired. Please sign in again.")
-                    }
+                    // Gracefully handle background sync errors without wiping user session
                 }
             }
         }

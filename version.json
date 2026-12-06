@@ -1,16 +1,16 @@
 {
-  "versionCode": 58,
-  "versionName": "1.0.57",
+  "versionCode": 59,
+  "versionName": "1.0.58",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-05T16:34:28Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.57/smartfleet-vahan-release.apk",
+  "releaseDate": "2026-12-06T05:01:15Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.58/smartfleet-vahan-release.apk",
   "apkSize": 18408634,
   "apkSizeMb": "17.6",
-  "sha256": "2c84e6c81a2a0172bb70b9bfb7584adb4de0d77f13a63efda2fc799e468d0ae4",
-  "title": "SmartFleet v1.0.57 Release",
-  "releaseNotes": "Compiled user-updated SmartFleet files and published v1.0.57 release.",
+  "sha256": "d938dcbb107823ea2e6c935bca1f33a7db474282a6d4bff9b5680b4b4e0cfdaa",
+  "title": "SmartFleet v1.0.58 Release",
+  "releaseNotes": "Compiled user-updated SmartFleet files and published v1.0.58 release.",
   "changelog": [
-    "Compiled user-updated SmartFleet files and published v1.0.57 release"
+    "Compiled user-updated SmartFleet files and published v1.0.58 release"
   ],
   "mandatory": false
 }
