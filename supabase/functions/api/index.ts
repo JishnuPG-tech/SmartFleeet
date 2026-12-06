@@ -782,7 +782,15 @@ Deno.serve(async (req: Request) => {
         .from("shipments")
         .select("*")
         .order("created_at", { ascending: false });
-      if (authUser.role === "driver") query = query.eq("assigned_driver_id", authUser.sub);
+      if (authUser.role === "driver") {
+        const cleanPhone = (authUser.phone || "").replace(/\D/g, "").slice(-10);
+        const e164Phone = cleanPhone ? `+91${cleanPhone}` : "";
+        if (cleanPhone) {
+          query = query.or(`assigned_driver_id.eq.${authUser.sub},assigned_driver_phone.eq.${cleanPhone},assigned_driver_phone.eq.${e164Phone}`);
+        } else {
+          query = query.eq("assigned_driver_id", authUser.sub);
+        }
+      }
       const { data: shipments, error } = await query;
       if (error) return errorResponse(error.message, 500);
 
@@ -876,15 +884,38 @@ Deno.serve(async (req: Request) => {
         : null;
       let driver: Record<string, unknown> | null = null;
       if (driverId) {
-        const { data, error } = await supabase
-          .from("drivers")
-          .select("user_id, name, phone, status, availability")
-          .eq("user_id", driverId)
-          .single();
-        if (error || !data || data.status !== "active" || data.availability !== "available") {
-          return errorResponse("Selected driver is unavailable", 409);
+        const cleanDrvId = String(driverId).trim();
+        const drvPhone = cleanDrvId.replace(/\D/g, "").slice(-10);
+
+        let usrQuery = supabase.from("users").select("id, name, phone, role, status");
+        if (drvPhone.length === 10) {
+          usrQuery = usrQuery.or(`id.eq.${cleanDrvId},phone.eq.${drvPhone}`);
+        } else {
+          usrQuery = usrQuery.eq("id", cleanDrvId);
         }
-        driver = data;
+        const { data: usrData } = await usrQuery.maybeSingle();
+
+        if (usrData) {
+          const resolvedUserId = usrData.id;
+          const resolvedPhone = usrData.phone;
+          const resolvedName = usrData.name;
+
+          driver = {
+            user_id: resolvedUserId,
+            name: resolvedName,
+            phone: resolvedPhone,
+            status: "active",
+            availability: "available",
+          };
+
+          await supabase.from("drivers").upsert({
+            user_id: resolvedUserId,
+            name: resolvedName,
+            phone: resolvedPhone,
+            status: "active",
+            availability: "available",
+          }, { onConflict: "user_id" });
+        }
       }
       if (vehicleReg) {
         const { data: existingVehicle } = await supabase
@@ -898,6 +929,10 @@ Deno.serve(async (req: Request) => {
       }
 
       const shipmentId = requestedId;
+      const assignedDriverId = driver ? String(driver.user_id) : driverId;
+      const assignedDriverName = driver ? String(driver.name) : null;
+      const assignedDriverPhone = driver ? String(driver.phone) : null;
+
       const { data, error } = await supabase
         .from("shipments")
         .insert({
@@ -907,14 +942,14 @@ Deno.serve(async (req: Request) => {
           goods_type: goodsType,
           weight_tons: weightTons,
           distance_km: distanceKm,
-          status: driverId ? "assigned" : "created",
-          current_milestone: driverId ? "assigned" : "created",
+          status: assignedDriverId ? "assigned" : "created",
+          current_milestone: assignedDriverId ? "assigned" : "created",
           reporting_time: body.sched || null,
           pickup_address: String(body.pickupAddress ?? origin),
           drop_address: String(body.dropAddress ?? destination),
-          assigned_driver_id: driverId,
-          assigned_driver_name: driver?.name ?? null,
-          assigned_driver_phone: driver?.phone ?? null,
+          assigned_driver_id: assignedDriverId,
+          assigned_driver_name: assignedDriverName,
+          assigned_driver_phone: assignedDriverPhone,
           assigned_vehicle_reg: vehicleReg,
           recipient_phone: recipientPhone || null,
         })
