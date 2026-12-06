@@ -353,18 +353,46 @@ object OtaUpdateManager {
     }
 
     private fun launchInstallIntent(context: Context, apkFile: File) {
-        runCatching {
-            val uri = FileProvider.getUriForFile(
-                context.applicationContext,
-                "${context.packageName}.fileprovider",
+        val appCtx = context.applicationContext
+        try {
+            val contentUri = FileProvider.getUriForFile(
+                appCtx,
+                "${appCtx.packageName}.fileprovider",
                 apkFile,
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
+
+            val installerPackages = listOf(
+                "com.google.android.packageinstaller",
+                "com.android.packageinstaller",
+                "com.miui.packageinstaller",
+                "com.samsung.android.packageinstaller",
+                "com.coloros.packageinstaller",
+                "com.oppo.packageinstaller",
+                "com.vivo.packageinstaller",
+            )
+            for (pkg in installerPackages) {
+                runCatching { appCtx.grantUriPermission(pkg, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+
             context.startActivity(intent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            val info = _updateInfo.value
+            if (info != null && info.apkUrl.isNotBlank()) {
+                runCatching {
+                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(browserIntent)
+                }
+            }
         }
     }
 

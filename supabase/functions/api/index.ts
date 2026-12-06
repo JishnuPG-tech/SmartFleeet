@@ -771,7 +771,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(data, 201);
     }
 
-    // 9. LIST SHIPMENTS
+    // 9. LIST SHIPMENTS (Cross-Checks POD Records to Ensure 100% Delivery Sync)
     if (req.method === "GET" && path === "/shipments") {
       const authUser = await getUserFromAuthHeader(req);
       if (!authUser) return errorResponse("Authentication required", 401);
@@ -783,10 +783,27 @@ Deno.serve(async (req: Request) => {
         .select("*")
         .order("created_at", { ascending: false });
       if (authUser.role === "driver") query = query.eq("assigned_driver_id", authUser.sub);
-      const { data, error } = await query;
-
+      const { data: shipments, error } = await query;
       if (error) return errorResponse(error.message, 500);
-      return jsonResponse(data || []);
+
+      // Fetch all POD records to guarantee no delivered shipment is returned as 'arriving'
+      const { data: pods } = await supabase.from("proof_of_delivery").select("shipment_id");
+      const podSet = new Set((pods || []).map((p: any) => String(p.shipment_id)));
+
+      const resolvedShipments = (shipments || []).map((s: any) => {
+        const isPodDelivered = podSet.has(String(s.id)) || podSet.has(String(s.code));
+        if (isPodDelivered || s.status === "delivered") {
+          return {
+            ...s,
+            status: "delivered",
+            current_milestone: "delivered",
+            progress: 1.0,
+          };
+        }
+        return s;
+      });
+
+      return jsonResponse(resolvedShipments);
     }
 
     if (req.method === "POST" && path === "/shipments") {
