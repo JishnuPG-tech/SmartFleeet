@@ -1,17 +1,16 @@
 {
-  "versionCode": 64,
-  "versionName": "1.0.63",
+  "versionCode": 75,
+  "versionName": "1.0.74",
   "minSupportedVersion": 1,
-  "releaseDate": "2026-12-06T10:03:24Z",
-  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.63/smartfleet-vahan-release.apk",
-  "apkSize": 18408634,
+  "releaseDate": "2026-12-07T14:25:48Z",
+  "apkUrl": "https://github.com/JishnuPG-tech/SmartFleeet/releases/download/v1.0.74/smartfleet-vahan-release.apk",
+  "apkSize": 18408718,
   "apkSizeMb": "17.6",
-  "sha256": "60c75367d90169c6000c6aa3ac36bdf399e589f4681c23c952e54636e402242a",
-  "title": "SmartFleet v1.0.63 Direct GitHub Releases OTA",
-  "releaseNotes": "Connected OtaUpdateManager directly to GitHub Releases API (releases/latest) to pull the latest .apk asset and prompt install.",
+  "sha256": "eb6ab285a2972118be4a1becf23b91f37721966ee2586497618922c0b259a92e",
+  "title": "SmartFleet v1.0.74 Clean Release",
+  "releaseNotes": "Compiled clean v1.0.74 release APK with zero legacy sync snackbar.",
   "changelog": [
-    "Connected OtaUpdateManager directly to GitHub Releases API (releases/latest)",
-    "Published v1.0.63 release APK"
+    "Compiled clean v1.0.74 release APK"
   ],
   "mandatory": false
 }

@@ -130,12 +130,17 @@ object SmartFleetNotificationManager {
         manager.notify((shipmentCode + actionText).hashCode(), notification)
     }
 
+    private val shownNotificationIds = mutableSetOf<String>()
+
     fun notifyGeneral(
         context: Context,
         title: String,
         message: String,
         tag: String = "general",
     ) {
+        if (shownNotificationIds.contains(tag)) return
+        shownNotificationIds.add(tag)
+
         ensureChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val intent = Intent(context, MainActivity::class.java).apply {

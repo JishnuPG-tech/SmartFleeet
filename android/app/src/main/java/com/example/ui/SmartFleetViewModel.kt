@@ -17,6 +17,7 @@ import com.example.data.local.UserEntity
 import com.example.data.remote.SyncBackendMode
 import com.example.data.repository.SmartFleetRepository
 import com.example.hardware.GpsReading
+import com.example.hardware.GpsTrackingForegroundService
 import com.example.hardware.LocationTracker
 import com.example.i18n.AppLanguage
 import com.example.ui.theme.ThemeMode
@@ -338,8 +339,11 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     fun startGpsTracking(activeShipmentId: String) {
         if (gpsJob?.isActive == true) return
         _isTrackingGps.value = true
+        runCatching {
+            GpsTrackingForegroundService.startTracking(getApplication(), activeShipmentId)
+        }
         gpsJob = viewModelScope.launch {
-            locationTracker.trackLiveLocation(intervalMs = 5000L).collect { reading ->
+            locationTracker.trackLiveLocation(intervalMs = 2000L).collect { reading ->
                 _liveGps.value = reading
                 repository.recordLiveTelemetry(
                     shipmentId = activeShipmentId,
@@ -365,6 +369,9 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun stopGpsTracking() {
+        runCatching {
+            GpsTrackingForegroundService.stopTracking(getApplication())
+        }
         gpsJob?.cancel()
         gpsJob = null
         _isTrackingGps.value = false
@@ -535,11 +542,19 @@ class SmartFleetViewModel(application: Application) : AndroidViewModel(applicati
         emitMessage("Fleet profile updated.")
     }
 
-    fun syncNow() = viewModelScope.launch {
+    fun syncNow(userInitiated: Boolean = false) = viewModelScope.launch {
         _isSyncing.value = true
-        val summary = repository.syncPendingRecords(uiState.value.preferences.offlineMode)
+        runCatching {
+            val summary = repository.syncPendingRecords(uiState.value.preferences.offlineMode)
+            if (userInitiated && summary.syncedRecords > 0) {
+                emitMessage("Sync complete.")
+            }
+        }.onFailure {
+            if (userInitiated) {
+                emitMessage("Sync failed. Please check connection.")
+            }
+        }
         _isSyncing.value = false
-        emitMessage(summary.message)
     }
 
     override fun onCleared() {

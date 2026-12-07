@@ -49,7 +49,7 @@
             </intent-filter>
         </service>
         <service
-            android:name=".hardware.GpsTrackingForegroundService"
+            android:name="com.example.hardware.GpsTrackingForegroundService"
             android:exported="false"
             android:foregroundServiceType="location" />
         <provider

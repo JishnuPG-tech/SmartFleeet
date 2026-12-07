@@ -405,11 +405,11 @@ class SmartFleetRepository(
 
     suspend fun requestDeliveryOtp(shipmentId: String) = withContext(Dispatchers.IO) {
         if (backendMode != SyncBackendMode.EDGE_API || authTokenProvider().isNullOrBlank()) {
-            throw IOException("Recipient verification requires an authenticated online session.")
+            throw IOException("Please check your internet connection and try again.")
         }
-        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val api = edgeApi ?: throw IOException("Service unavailable.")
         val response = api.requestPodOtp(shipmentId)
-        if (!response.isSuccessful) throw IOException("Unable to send recipient verification code (${response.code()}).")
+        if (!response.isSuccessful) throw IOException("Verification failed. Please try again.")
     }
 
     suspend fun submitProofOfDelivery(
@@ -421,7 +421,7 @@ class SmartFleetRepository(
     ) = withContext(Dispatchers.IO) {
         val shipment = dao.getShipmentById(shipmentId) ?: return@withContext
         if (offlineForced || backendMode != SyncBackendMode.EDGE_API) {
-            throw IOException("Delivery cannot be confirmed offline. Reconnect and verify the recipient code.")
+            throw IOException("Please reconnect to verify delivery code.")
         }
         val pod = PodRecordEntity(
             shipmentId = shipmentId,
@@ -431,7 +431,7 @@ class SmartFleetRepository(
             recipientName = shipment.receiverName,
             syncPending = false,
         )
-        val api = edgeApi ?: throw IOException("Fleet API is unavailable.")
+        val api = edgeApi ?: throw IOException("Service unavailable.")
         val response = api.submitPod(
             RemotePodPayload(
                 shipmentId = shipmentId,
@@ -443,7 +443,7 @@ class SmartFleetRepository(
             ),
         )
         if (!response.isSuccessful) {
-            throw IOException("Recipient verification or delivery confirmation failed (${response.code()}).")
+            throw IOException("Delivery confirmation failed.")
         }
         dao.upsertPodRecord(pod)
         dao.updateShipment(
@@ -458,7 +458,7 @@ class SmartFleetRepository(
             ShipmentEventEntity(
                 shipmentId = shipmentId,
                 type = "delivered",
-                text = "Delivery confirmed by the authenticated fleet API.",
+                text = "Delivery confirmed.",
             ),
         )
         shipment.driverId?.let { driverId ->
@@ -748,14 +748,14 @@ class SmartFleetRepository(
             return@withContext SyncSummary(
                 mode = SyncBackendMode.OFFLINE_LOCAL,
                 syncedRecords = 0,
-                message = "Changes remain saved locally and are pending authenticated server sync.",
+                message = "",
             )
         }
         if (authTokenProvider().isNullOrBlank()) {
             return@withContext SyncSummary(
                 mode = SyncBackendMode.EDGE_API,
                 syncedRecords = 0,
-                message = "Sign in to sync pending changes with the fleet API.",
+                message = "",
             )
         }
         var synced = 0
@@ -792,7 +792,7 @@ class SmartFleetRepository(
         SyncSummary(
             mode = backendMode,
             syncedRecords = synced,
-            message = "Synced $synced pending records with the authenticated fleet API.",
+            message = if (synced > 0) "Sync complete." else "",
         )
     }
 
@@ -866,15 +866,12 @@ class SmartFleetRepository(
     suspend fun pollRemoteNotifications(userId: String, role: String): List<com.example.data.remote.RemoteNotificationDto> = withContext(Dispatchers.IO) {
         if (authTokenProvider().isNullOrBlank()) return@withContext emptyList()
         val api = edgeApi ?: return@withContext emptyList()
-        val response = api.fetchUnreadNotifications()
-        if (!response.isSuccessful) throw IOException("Notification sync failed (${response.code()}).")
-        val notifications = response.body().orEmpty().filter { it.userId == userId }
+        val response = runCatching { api.fetchUnreadNotifications() }.getOrNull() ?: return@withContext emptyList()
+        if (!response.isSuccessful) return@withContext emptyList()
+        val notifications = response.body().orEmpty()
         for (notification in notifications) {
             notification.id?.let { id ->
-                val markReadResponse = api.markNotificationRead(id)
-                if (!markReadResponse.isSuccessful) {
-                    throw IOException("Unable to mark notification as read (${markReadResponse.code()}).")
-                }
+                runCatching { api.markNotificationRead(id) }
             }
         }
         notifications

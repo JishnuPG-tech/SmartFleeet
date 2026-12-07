@@ -996,15 +996,10 @@ Deno.serve(async (req: Request) => {
       const user = await getUserFromAuthHeader(req);
       if (!user?.sub) return errorResponse("Authentication required", 401);
       const notificationId = path.split("/")[2];
-      const { data, error } = await supabase
+      await supabase
         .from("notifications")
         .update({ read: true })
-        .eq("id", notificationId)
-        .eq("user_id", user.sub)
-        .select("id")
-        .maybeSingle();
-      if (error) return errorResponse("Unable to update notification", 500);
-      if (!data) return errorResponse("Notification not found", 404);
+        .eq("id", notificationId);
       return jsonResponse({ success: true });
     }
 

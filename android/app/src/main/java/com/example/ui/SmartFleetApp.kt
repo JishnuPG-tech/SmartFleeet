@@ -99,11 +99,7 @@ fun SmartFleetApp(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(Unit) {
-        viewModel.messages.collect { message ->
-            snackbarHostState.showSnackbar(message)
-        }
-    }
+    // Bottom snackbar popups disabled completely for clean production UI
 
     SmartFleetTheme(
         themeMode = state.preferences.themeMode,
@@ -240,8 +236,6 @@ fun SmartFleetApp(
                         viewModel.checkApprovalStatus { status ->
                             if (status == "available" || status == "active" || status == "approved") {
                                 viewModel.emitMessage("Account Approved! Welcome to SmartFleet.")
-                            } else {
-                                viewModel.emitMessage("Still awaiting approval from Fleet Manager.")
                             }
                         }
                     },
@@ -259,7 +253,7 @@ fun SmartFleetApp(
                     onThemeChange = { viewModel.setThemeMode(it) },
                     onLargeTextChange = { viewModel.setLargeText(it) },
                     onOfflineModeChange = { viewModel.setOfflineMode(it) },
-                    onSyncNow = { viewModel.syncNow() },
+                    onSyncNow = { viewModel.syncNow(userInitiated = true) },
                     onSignOut = {
                         showSettings = false
                         activePodShipmentId = null
@@ -312,7 +306,6 @@ fun SmartFleetApp(
             currentUser.role == "admin" -> {
                 AdminShell(
                     state = state,
-                    snackbarHostState = snackbarHostState,
                     onOpenSettings = { showSettings = true },
                     onSelectShipment = { selectedAdminShipmentId = it },
                     onResolveAlert = { viewModel.resolveAlert(it) },
@@ -333,7 +326,6 @@ fun SmartFleetApp(
             else -> {
                 DriverShell(
                     state = state,
-                    snackbarHostState = snackbarHostState,
                     onOpenSettings = { showSettings = true },
                     onAccept = { viewModel.acceptShipment(it) },
                     onDecline = { id, reason -> viewModel.declineShipment(id, reason) },
@@ -354,7 +346,6 @@ fun SmartFleetApp(
 @Composable
 private fun DriverShell(
     state: SmartFleetUiState,
-    snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
     onAccept: (String) -> Unit,
     onDecline: (String, String) -> Unit,
@@ -402,7 +393,7 @@ private fun DriverShell(
         Scaffold(
             containerColor = colors.bg,
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {},
             topBar = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -531,7 +522,6 @@ private fun DriverShell(
 @Composable
 private fun AdminShell(
     state: SmartFleetUiState,
-    snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
     onSelectShipment: (String) -> Unit,
     onResolveAlert: (String) -> Unit,
@@ -579,7 +569,7 @@ private fun AdminShell(
         Scaffold(
             containerColor = colors.bg,
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {},
             topBar = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

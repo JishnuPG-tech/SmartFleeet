@@ -38,8 +38,8 @@ class LocationTracker(context: Context) {
         fun emitLocation(loc: Location) {
             val now = System.currentTimeMillis()
             val ageMs = if (loc.time > 0L) now - loc.time else 0L
-            if (ageMs > 35_000L) return
-            if (loc.hasAccuracy() && loc.accuracy > 100f) return
+            if (ageMs > 15_000L) return
+            if (loc.hasAccuracy() && loc.accuracy > 35.0f) return
 
             val speed = if (loc.hasSpeed()) (loc.speed * 3.6).toDouble() else 0.0
             trySend(
