@@ -1,19 +1,39 @@
-# 🚚 SmartFleet (വാഹൻ - Vahan)
+# SmartFleet (Vahan) — Enterprise Fleet Dispatch & Logistics
 
-Enterprise Logistics & Fleet Management System tailored for Kerala Transport Operations.
-
-## Modules
-- ****: React Native Expo Mobile App with Malayalam/English bilingual support and elderly-friendly UX.
-- ****: Vite + React Web Monitoring & Dispatch Dashboard.
-- ****: FastAPI Logistics API with trip tracking and OTP delivery verification.
-
-## Demo Credentials
-- **Driver Raju (Kochi Container Terminal):** Phone  | PIN 
-- **Driver Abdul (Palakkad Bypass Freight):** Phone  | PIN 
-- **Fleet Admin (Central Dispatch):** Phone  | PIN 
-
+**SmartFleet** is an end-to-end fleet dispatch, driver management, and Proof-of-Delivery (POD) platform built with **Kotlin + Jetpack Compose** on Android and **Supabase Edge Functions + PostgreSQL** on the backend.
 
 ---
 
-## 🗺️ Strategic Roadmap & Future Upgrades
-For the complete institutional-grade architecture blueprint covering Native MapLibre vector maps, Malayalam voice AI, PostGIS spatial queries, and multi-tenant RLS, see **[FUTURE_UPGRADES.md](./FUTURE_UPGRADES.md)**.
+## Architecture
+
+| Layer | Technology | Location |
+| --- | --- | --- |
+| **Android App** | Kotlin, Jetpack Compose (Material 3), Room DB, Retrofit, WorkManager OTA, FCM | [`android/`](android/) |
+| **Backend API** | Supabase Edge Functions (Deno / TypeScript) | [`supabase/functions/api/`](supabase/functions/api/) |
+| **Database** | PostgreSQL with Row-Level Security (RLS) & migrations | [`supabase/migrations/`](supabase/migrations/) |
+| **Web Console** | React + Vite Dispatch Console | [`apps/console/`](apps/console/) |
+| **OTA Releases** | GitHub Releases + [`version.json`](version.json) | [Releases](https://github.com/JishnuPG-tech/SmartFleeet/releases) |
+
+---
+
+## Key Features
+
+- **Admin Dispatch & Fleet Control:** Assign loads, monitor live shipment milestones (`Assigned` → `Loading` → `In Transit` → `Arriving` → `Delivered`), manage driver approvals, and review issues/cancellations.
+- **Driver Mobile Workflow:** Real-time job notifications via FCM, one-tap job acceptance, milestone updates, and 3-step Proof of Delivery (Delivery OTP, Cargo Photo, Signature).
+- **Offline-First Room Sync:** Local Room database with automatic pruning of deleted drivers/shipments and delivery-state guards.
+- **In-App OTA Updates:** Background APK download via `WorkManager` (`OtaDownloadWorker`) with SHA-256 verification and `PackageInstaller` session installation.
+
+---
+
+## Quick Start
+
+### Android Build
+```bash
+cd android
+./gradlew :app:assembleRelease
+```
+
+### Supabase Edge Function Deploy
+```bash
+npx supabase@latest functions deploy api --no-verify-jwt --remote=mmxpbgslpxjojylkppbq --yes
+```
